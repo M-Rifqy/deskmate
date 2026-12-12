@@ -1,20 +1,18 @@
 ﻿"""
-Desktop Pet - kucing ragdoll yang jalan-jalan di atas taskbar Windows.
+Deskmate - kucing ragdoll yang jalan-jalan di atas taskbar Windows.
 
 Jalankan:   pythonw desktop_pet.py   (tanpa jendela console)
 Kontrol:
+  - Klik kucing         : dia senang (muncul hati)
   - Klik kiri + drag    : angkat kucing, lepas -> jatuh lagi
   - Klik kanan kucing   : menu (sembunyikan, kecepatan, jalan otomatis, keluar)
   - Ikon kucing di tray : menu yang sama; klik ikon untuk tampil/sembunyi
 
-Mau pakai gambar sendiri? Taruh file PNG di folder "sprites" (di sebelah script/exe ini):
-  sprites/walk_0.png, walk_1.png, ...  (menghadap ke KANAN, background transparan)
-  sprites/idle_0.png, idle_1.png, ...  (opsional)
-Kalau folder tidak ada, kucing digambar otomatis.
+Gambar kucing ada di folder "sprites" (dibuat dari assets/spritesheet.webp oleh
+tools/slice_sprites.py). Semua frame menghadap ke KANAN dan berukuran sama.
 """
 import ctypes
 import json
-import math
 import os
 import queue
 import random
@@ -25,30 +23,39 @@ import winreg
 from pathlib import Path
 
 import pystray
-from PIL import Image, ImageDraw
+from PIL import Image, ImageTk
 
 APP_NAME = "Deskmate"
 TRANSPARENT = "#ff00fe"  # warna "kunci" yang dibuat tembus pandang
-W, H = 128, 96           # ukuran jendela karakter (px)
-SPEEDS = {"Pelan": 1, "Normal": 2, "Cepat": 4}   # px per frame
+SPEEDS = {"Pelan": 1, "Normal": 2, "Cepat": 3}   # px per frame saat jalan
+RUN_FACTOR = 3                                   # lari = jalan x 3
 FPS = 30
-GRAVITY = 2
+GRAVITY = 1.5
+FOOT_PAD = 3             # ruang kosong di bawah sprite, supaya kaki pas di atas taskbar
 
 FROZEN = getattr(sys, "frozen", False)           # True kalau dijalankan dari .exe
-APP_DIR = Path(sys.executable).parent if FROZEN else Path(__file__).resolve().parent
+RES_DIR = Path(getattr(sys, "_MEIPASS", Path(__file__).resolve().parent))
+SPRITE_DIR = RES_DIR / "sprites"
 CONFIG_FILE = Path(os.environ.get("APPDATA", Path.home())) / APP_NAME / "config.json"
 RUN_KEY = r"Software\Microsoft\Windows\CurrentVersion\Run"
 
-# Warna kucing ragdoll (seal point)
-CREAM = "#f4ebdd"
-CREAM_SHADE = "#e3d5c1"
-WHITE = "#ffffff"
-POINT = "#7a5a48"        # telinga, ekor, topeng wajah
-POINT_DARK = "#5a4034"
-MASK = "#a8876f"
-EYE = "#3d8fe0"
-PINK = "#f2a7b5"
-OUTLINE = "#c9b49a"
+# state -> (nama sprite, tick per frame, mode putar: loop | once | reverse | hold)
+ANIMS = {
+    "idle":  ("idle", 9, "loop"),
+    "walk":  ("walk", 6, "loop"),
+    "run":   ("run", 3, "loop"),
+    "sit":   ("sit", 14, "loop"),
+    "look":  ("look", 25, "once"),
+    "lie":   ("lie", 10, "once"),
+    "sleep": ("sleep", 1, "hold"),
+    "wake":  ("lie", 8, "reverse"),
+    "hop":   ("jump", 1, "hold"),          # ancang-ancang (jump_0)
+    "land":  ("jump", 1, "hold"),          # mendarat (jump_3), frame dipilih manual
+}
+# aktivitas acak saat kucing bebas: (state, bobot)
+CHOICES = [("walk", 30), ("run", 5), ("idle", 15), ("sit", 15), ("look", 8),
+           ("lie", 7), ("hop", 4), ("happy", 3), ("scratch", 3), ("confused", 2)]
+REACTIONS = {"happy", "scratch", "confused", "love", "surprised", "angry"}
 
 
 def get_work_area():
@@ -113,47 +120,51 @@ def already_running():
 
 
 def make_icon_image(size=64):
-    """Ikon wajah kucing ragdoll (dipakai untuk tray dan file .ico)."""
-    s = size / 64
-    img = Image.new("RGBA", (size, size), (0, 0, 0, 0))
-    d = ImageDraw.Draw(img)
-    p = lambda *xy: [v * s for v in xy]
-    d.polygon(p(6, 30, 10, 2, 28, 16), fill=POINT)                 # telinga kiri
-    d.polygon(p(58, 30, 54, 2, 36, 16), fill=POINT)                # telinga kanan
-    d.polygon(p(11, 22, 12, 9, 22, 16), fill=PINK)
-    d.polygon(p(53, 22, 52, 9, 42, 16), fill=PINK)
-    d.ellipse(p(4, 10, 60, 62), fill=CREAM)                        # kepala
-    d.ellipse(p(12, 20, 52, 54), fill=MASK)                        # topeng wajah
-    d.polygon(p(32, 30, 18, 58, 46, 58), fill=WHITE)               # moncong putih
-    d.ellipse(p(22, 46, 42, 60), fill=WHITE)
-    for ex in (21, 43):                                            # mata biru
-        d.ellipse(p(ex - 6, 28, ex + 6, 40), fill=EYE)
-        d.ellipse(p(ex - 2, 29, ex + 2, 39), fill="#10213a")
-    d.polygon(p(28, 44, 36, 44, 32, 49), fill=PINK)                # hidung
-    return img
+    """Ikon kucing untuk tray dan file .ico."""
+    return Image.open(SPRITE_DIR / "icon.png").convert("RGBA").resize((size, size), Image.LANCZOS)
+
+
+def load_sprites():
+    """{nama: [ {1: gambar hadap kanan, -1: gambar hadap kiri}, ... ]}"""
+    sprites = {}
+    for f in sorted(SPRITE_DIR.glob("*_*.png"), key=lambda p: (p.stem.rsplit("_", 1)[0],
+                                                                 int(p.stem.rsplit("_", 1)[1]))):
+        name = f.stem.rsplit("_", 1)[0]
+        img = Image.open(f).convert("RGBA")
+        sprites.setdefault(name, []).append({
+            1: ImageTk.PhotoImage(img),
+            -1: ImageTk.PhotoImage(img.transpose(Image.FLIP_LEFT_RIGHT)),
+        })
+    return sprites
 
 
 class Pet:
     def __init__(self):
         self.root = tk.Tk()
+        self.root.title(APP_NAME)
         self.root.overrideredirect(True)          # tanpa border/title bar
         self.root.attributes("-topmost", True)     # selalu di atas
         self.root.attributes("-transparentcolor", TRANSPARENT)
         self.root.config(bg=TRANSPARENT)
 
-        self.canvas = tk.Canvas(self.root, width=W, height=H,
+        self.sprites = load_sprites()
+        sample = self.sprites["idle"][0][1]
+        self.w, self.h = sample.width(), sample.height()
+
+        self.canvas = tk.Canvas(self.root, width=self.w, height=self.h,
                                 bg=TRANSPARENT, highlightthickness=0)
         self.canvas.pack()
+        self.image_item = self.canvas.create_image(self.w // 2, self.h, anchor="s")
 
         self.left, self.top, self.right, self.bottom = get_work_area()
-        self.ground = self.bottom - H
-        self.x = random.randint(self.left, self.right - W)
+        self.ground = self.bottom - self.h + FOOT_PAD
+        self.x = random.randint(self.left, self.right - self.w)
         self.y = self.ground
-        self.vy = 0
+        self.vx = self.vy = 0
         self.dir = random.choice([-1, 1])
-        self.state = "walk"                        # walk | idle | sleep
-        self.state_timer = random.randint(90, 240)
-        self.frame = 0
+        self.set_state("idle", 60)
+
+        self.press = None                          # posisi mouse saat ditekan
         self.dragging = False
         self.visible = True
         self.closing = False
@@ -164,8 +175,6 @@ class Pet:
             self.speed_name = "Normal"
         self.speed_var = tk.StringVar(value=self.speed_name)
         self.auto_var = tk.BooleanVar(value=is_autostart())
-
-        self.sprites = self.load_sprites()
 
         self.canvas.bind("<ButtonPress-1>", self.on_press)
         self.canvas.bind("<B1-Motion>", self.on_drag)
@@ -252,191 +261,142 @@ class Pet:
         self.tray.stop()
         self.root.destroy()
 
-    # ---------- sprite dari file (opsional) ----------
-    def load_sprites(self):
-        folder = APP_DIR / "sprites"
-        if not folder.is_dir():
-            return None
-        sprites = {}
-        for name in ("walk", "idle"):
-            files = sorted(folder.glob(f"{name}_*.png"))
-            if not files:
-                continue
-            right = [tk.PhotoImage(file=str(f)) for f in files]
-            left = []                              # versi cermin untuk jalan ke kiri
-            for img in right:
-                w, h = img.width(), img.height()
-                flipped = tk.PhotoImage(width=w, height=h)
-                for yy in range(h):
-                    for xx in range(w):
-                        if not img.transparency_get(xx, yy):
-                            r, g, b = img.get(xx, yy)
-                            flipped.put(f"#{r:02x}{g:02x}{b:02x}", (w - 1 - xx, yy))
-                left.append(flipped)
-            sprites[name] = {1: right, -1: left}
-        return sprites or None
+    # ---------- tingkah laku ----------
+    def set_state(self, state, duration):
+        self.state = state
+        self.t = 0
+        self.duration = duration
 
-    # ---------- helper gambar (otomatis dicerminkan sesuai arah) ----------
-    def mx(self, x):
-        return x if self.dir == 1 else W - x
+    def frames(self, name):
+        return self.sprites.get(name) or self.sprites["idle"]
 
-    def oval(self, x1, y1, x2, y2, **kw):
-        a, b = sorted((self.mx(x1), self.mx(x2)))
-        self.canvas.create_oval(a, y1, b, y2, **kw)
+    def anim_length(self, state):
+        name, rate, _ = ANIMS[state]
+        return len(self.frames(name)) * rate
 
-    def poly(self, pts, **kw):
-        flat = []
-        for x, y in pts:
-            flat += [self.mx(x), y]
-        self.canvas.create_polygon(flat, **kw)
+    def pick_next(self):
+        state = random.choices([c for c, _ in CHOICES], weights=[w for _, w in CHOICES])[0]
+        if random.random() < 0.35:
+            self.dir *= -1
+        if state == "walk":
+            self.set_state("walk", random.randint(90, 300))
+        elif state == "run":
+            self.set_state("run", random.randint(30, 90))
+        elif state == "idle":
+            self.set_state("idle", random.randint(90, 200))
+        elif state == "sit":
+            self.set_state("sit", random.randint(150, 320))
+        elif state in ("look", "lie"):
+            self.set_state(state, self.anim_length(state))
+        elif state == "hop":
+            self.set_state("hop", 8)
+        else:                                       # happy / scratch / confused
+            self.set_state(state, random.randint(50, 90))
 
-    def line(self, pts, **kw):
-        flat = []
-        for x, y in pts:
-            flat += [self.mx(x), y]
-        self.canvas.create_line(flat, **kw)
+    def on_state_end(self):
+        if self.state == "lie":
+            self.set_state("sleep", random.randint(400, 900))
+        elif self.state == "sleep":
+            self.set_state("wake", self.anim_length("wake"))
+        elif self.state == "wake":
+            self.set_state("sit", random.randint(90, 180))
+        elif self.state == "hop":                   # lompat!
+            self.vy = -11
+            self.vx = SPEEDS[self.speed_name] * self.dir * 1.5
+            self.set_state("air", 0)
+        else:
+            self.pick_next()
 
-    # ---------- gambar kucing ragdoll (menghadap kanan, lalu dicerminkan) ----------
-    def draw_cat(self):
-        self.canvas.delete("all")
-        sleeping = self.state == "sleep" and not self.dragging
-        walking = self.state == "walk" and not self.dragging
-        t = self.frame
-
-        if sleeping:
-            self.draw_sleeping(t)
+    def update(self):
+        self.t += 1
+        if self.dragging:
+            if self.t == 90:                         # diangkat kelamaan -> kesal
+                self.state = "angry"
             return
 
-        step = math.sin(t * 0.35) * 6 if walking else 0
-        bob = abs(math.sin(t * 0.35)) * 1.5 if walking else 0
-        dangle = 8 if self.dragging else 0           # kaki menggantung saat diangkat
-        sway = math.sin(t * 0.12) * 6                # ekor bergoyang
+        if self.y < self.ground or self.vy < 0:     # di udara: jatuh / lompat
+            if self.state != "air":
+                self.set_state("air", 0)
+            self.vy += GRAVITY
+            self.y += self.vy
+            self.x = max(self.left, min(self.x + self.vx, self.right - self.w))
+            if self.y >= self.ground:
+                self.y, self.vx, self.vy = self.ground, 0, 0
+                self.set_state("land", 10)
+            return
 
-        # ekor (lebat, gelap) di belakang
-        self.line([(32, 60 - bob), (18, 54 + sway * 0.3), (10, 40 + sway), (14, 26 + sway)],
-                  width=13, fill=POINT, capstyle="round", smooth=True)
-        self.line([(30, 60 - bob), (17, 52 + sway * 0.3), (11, 40 + sway)],
-                  width=7, fill=POINT_DARK, capstyle="round", smooth=True)
+        if self.state in ("walk", "run"):
+            step = SPEEDS[self.speed_name] * (RUN_FACTOR if self.state == "run" else 1)
+            self.x += step * self.dir
+            if self.x <= self.left or self.x >= self.right - self.w:
+                self.dir *= -1                       # balik arah di pinggir layar
+                self.x = max(self.left, min(self.x, self.right - self.w))
 
-        # kaki belakang (sisi jauh, sedikit gelap)
-        for lx, ph in ((44, -1), (84, 1)):
-            s = step * ph
-            self.line([(lx, 70 - bob), (lx - s, 90 + dangle)], width=10, fill=CREAM_SHADE, capstyle="round")
+        if self.t >= self.duration:
+            self.on_state_end()
 
-        # badan
-        self.oval(26, 46 - bob, 96, 80 - bob, fill=CREAM, outline=OUTLINE, width=1)
-        # punggung sedikit lebih gelap (khas ragdoll)
-        self.oval(34, 46 - bob, 86, 60 - bob, fill=CREAM_SHADE, outline="")
-        # bulu dada putih
-        self.oval(80, 50 - bob, 102, 80 - bob, fill=WHITE, outline="")
-
-        # kaki depan (sisi dekat, kaus kaki putih)
-        for lx, ph in ((38, 1), (78, -1)):
-            s = step * ph
-            self.line([(lx, 70 - bob), (lx - s, 90 + dangle)], width=11, fill=WHITE, capstyle="round")
-            self.oval(lx - s - 5, 86 + dangle, lx - s + 5, 93 + dangle, fill=WHITE, outline=OUTLINE)
-
-        self.draw_head(hx=0, hy=-bob, eyes_closed=(t % 100) < 4)
-
-    def draw_head(self, hx=0, hy=0, eyes_closed=False):
-        # telinga
-        self.poly([(84 + hx, 30 + hy), (86 + hx, 8 + hy), (99 + hx, 22 + hy)], fill=POINT, outline=POINT_DARK)
-        self.poly([(100 + hx, 21 + hy), (108 + hx, 6 + hy), (113 + hx, 27 + hy)], fill=POINT, outline=POINT_DARK)
-        self.poly([(88 + hx, 26 + hy), (88 + hx, 14 + hy), (95 + hx, 22 + hy)], fill=PINK, outline="")
-        # kepala
-        self.oval(80 + hx, 16 + hy, 118 + hx, 54 + hy, fill=CREAM, outline=OUTLINE)
-        # topeng wajah (seal point)
-        self.oval(92 + hx, 22 + hy, 120 + hx, 50 + hy, fill=MASK, outline="")
-        # moncong putih (huruf V terbalik khas ragdoll)
-        self.poly([(104 + hx, 34 + hy), (98 + hx, 52 + hy), (119 + hx, 52 + hy), (119 + hx, 40 + hy)],
-                  fill=WHITE, outline="", smooth=True)
-        # pipi berbulu
-        self.oval(80 + hx, 38 + hy, 96 + hx, 56 + hy, fill=CREAM, outline="")
-        # mata biru
-        if eyes_closed:
-            self.line([(103 + hx, 33 + hy), (108 + hx, 35 + hy), (113 + hx, 33 + hy)], width=2, fill=POINT_DARK, smooth=True)
+    def current_image(self):
+        s = self.state
+        if s == "air":
+            frame = self.frames("jump")[1 if self.vy < 0 else 2]
+        elif s == "hop":
+            frame = self.frames("jump")[0]
+        elif s == "land":
+            frame = self.frames("jump")[-1]
+        elif s in REACTIONS:
+            frame = self.frames(s)[0]
         else:
-            self.oval(103 + hx, 28 + hy, 113 + hx, 38 + hy, fill=EYE, outline=POINT_DARK)
-            self.oval(107 + hx, 29 + hy, 111 + hx, 37 + hy, fill="#10213a", outline="")
-            self.oval(105 + hx, 29 + hy, 107 + hx, 31 + hy, fill=WHITE, outline="")
-        # hidung & mulut
-        self.poly([(115 + hx, 41 + hy), (119 + hx, 41 + hy), (117 + hx, 44 + hy)], fill=PINK, outline="")
-        self.line([(117 + hx, 44 + hy), (117 + hx, 47 + hy), (114 + hx, 49 + hy)], width=1, fill=POINT_DARK)
-        # kumis
-        for dy in (-2, 2):
-            self.line([(110 + hx, 45 + hy), (126 + hx, 43 + hy + dy * 2)], width=1, fill="#bfb3a5")
+            name, rate, mode = ANIMS[s]
+            frames = self.frames(name)
+            i = self.t // rate
+            n = len(frames)
+            if mode == "loop":
+                i %= n
+            elif mode == "reverse":
+                i = n - 1 - min(i, n - 1)
+            else:
+                i = min(i, n - 1)
+            frame = frames[i]
+        return frame[self.dir]
 
-    def draw_sleeping(self, t):
-        breathe = math.sin(t * 0.08) * 1.5
-        # badan rebahan
-        self.oval(22, 56 - breathe, 100, 92, fill=CREAM, outline=OUTLINE)
-        self.oval(30, 56 - breathe, 90, 72 - breathe, fill=CREAM_SHADE, outline="")
-        # ekor melingkar di depan badan
-        self.line([(24, 76), (34, 88), (60, 90), (84, 86)], width=10, fill=POINT, capstyle="round", smooth=True)
-        # kepala diletakkan rendah, mata tertutup
-        self.draw_head(hx=-6, hy=34, eyes_closed=True)
-        # zzz
-        z = (t // 15) % 3
-        for i in range(z + 1):
-            self.canvas.create_text(self.mx(70 + i * 9), 44 - i * 12, text="z",
-                                    fill="#7a8fb5", font=("Segoe UI", 8 + i * 2, "bold"))
-
-    def draw_sprite(self):
-        name = "walk" if (self.state == "walk" and "walk" in self.sprites) else (
-            "idle" if "idle" in self.sprites else "walk")
-        frames = self.sprites[name][self.dir]
-        img = frames[(self.frame // 5) % len(frames)]
-        self.canvas.delete("all")
-        self.canvas.create_image(W // 2, H, image=img, anchor="s")
-
-    # ---------- logika ----------
     def tick(self):
         while not self.actions.empty():           # jalankan perintah dari menu tray
             self.actions.get()()
             if self.closing:
                 return
-        self.frame += 1
-        if not self.visible:
-            self.root.after(1000 // FPS, self.tick)
-            return
-        if not self.dragging:
-            if self.y < self.ground:              # sedang jatuh
-                self.vy += GRAVITY
-                self.y = min(self.ground, self.y + self.vy)
-            else:
-                self.vy = 0
-                self.state_timer -= 1
-                if self.state_timer <= 0:         # ganti aktivitas secara acak
-                    self.state = random.choices(["walk", "idle", "sleep"], weights=[5, 3, 2])[0]
-                    if random.random() < 0.3:
-                        self.dir *= -1
-                    self.state_timer = random.randint(300, 600) if self.state == "sleep" else random.randint(90, 300)
-                if self.state == "walk":
-                    self.x += SPEEDS[self.speed_name] * self.dir
-                    if self.x <= self.left or self.x >= self.right - W:
-                        self.dir *= -1            # balik arah di pinggir layar
-                        self.x = max(self.left, min(self.x, self.right - W))
-
-        if self.sprites:
-            self.draw_sprite()
-        else:
-            self.draw_cat()
-        self.root.geometry(f"{W}x{H}+{int(self.x)}+{int(self.y)}")
-        self.root.attributes("-topmost", True)
+        if self.visible:
+            self.update()
+            self.canvas.itemconfig(self.image_item, image=self.current_image())
+            self.root.geometry(f"{self.w}x{self.h}+{int(self.x)}+{int(self.y)}")
+            self.root.attributes("-topmost", True)
         self.root.after(1000 // FPS, self.tick)
 
+    # ---------- mouse ----------
     def on_press(self, e):
-        self.dragging = True
-        self.state = "idle"                       # bangun kalau diangkat
-        self.state_timer = 60
-        self.off = (e.x, e.y)
+        self.press = (e.x, e.y, e.x_root, e.y_root)
 
     def on_drag(self, e):
-        self.x = self.root.winfo_pointerx() - self.off[0]
-        self.y = min(self.ground, self.root.winfo_pointery() - self.off[1])
+        if not self.press:
+            return
+        if not self.dragging:
+            if abs(e.x_root - self.press[2]) + abs(e.y_root - self.press[3]) < 6:
+                return                              # belum cukup jauh, masih dianggap klik
+            self.dragging = True
+            self.vx = self.vy = 0
+            self.set_state("surprised", 0)
+        self.x = e.x_root - self.press[0]
+        self.y = min(self.ground, e.y_root - self.press[1])
 
     def on_release(self, e):
-        self.dragging = False
+        if self.dragging:
+            self.dragging = False
+            if self.y >= self.ground:
+                self.set_state("land", 10)
+        elif self.state in ("sleep", "lie"):        # dibangunkan
+            self.set_state("confused", 60)
+        else:                                       # dielus
+            self.set_state("love", 60)
+        self.press = None
 
 
 if __name__ == "__main__":

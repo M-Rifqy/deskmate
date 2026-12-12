@@ -5,13 +5,13 @@ Set-Location $PSScriptRoot
 
 python -m pip install -r requirements.txt pyinstaller
 
-# 1. Buat ikon .ico dari gambar kucing di kode
+# 1. Buat ikon .ico dari sprites/icon.png
 New-Item -ItemType Directory -Force build | Out-Null
 python -c "import desktop_pet as d; d.make_icon_image(256).save('build/icon.ico', sizes=[(16,16),(24,24),(32,32),(48,48),(64,64),(128,128),(256,256)])"
 
 # 2. Build aplikasi (mode onedir: lebih jarang dicurigai antivirus)
 python -m PyInstaller --noconfirm --clean --onedir --windowed `
-    --name Deskmate --icon build/icon.ico desktop_pet.py
+    --name Deskmate --icon build/icon.ico --add-data "sprites;sprites" desktop_pet.py
 
 # 3. Buat installer kalau Inno Setup ada
 $iscc = @(

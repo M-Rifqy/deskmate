@@ -1,6 +1,6 @@
 # Deskmate
 
-Kucing ragdoll kecil yang jalan-jalan, diam, dan tidur di atas taskbar Windows.
+Kucing ragdoll pixel art yang jalan, lari, duduk, menoleh, lompat, dan tidur di atas taskbar Windows.
 
 ## Install (untuk pengguna)
 
@@ -11,7 +11,8 @@ Kucing ragdoll kecil yang jalan-jalan, diam, dan tidur di atas taskbar Windows.
 
 ## Cara pakai
 
-- **Klik kiri + drag** kucing: angkat, lepas untuk menjatuhkan
+- **Klik** kucing: dia senang (muncul hati). Kalau sedang tidur, dia terbangun bingung.
+- **Klik kiri + drag** kucing: angkat (dia kaget, lama-lama kesal), lepas untuk menjatuhkan
 - **Klik kanan** kucing, atau klik kanan **ikon kucing di tray** (pojok kanan bawah):
   - Sembunyikan / Tampilkan
   - Kecepatan: Pelan / Normal / Cepat
@@ -42,11 +43,18 @@ Hasilnya:
 - `dist\Deskmate\Deskmate.exe`: aplikasinya
 - `dist\Deskmate-Setup.exe`: installer (kalau Inno Setup terpasang)
 
-## Sprite sendiri (opsional)
+## Sprite
 
-Taruh PNG transparan yang menghadap ke kanan di folder `sprites/`, di sebelah `desktop_pet.py` atau `Deskmate.exe`:
+Gambar kucing ada di `sprites/`, dipotong dari `assets/spritesheet.webp`:
 
-- `walk_0.png`, `walk_1.png`, ...
-- `idle_0.png`, `idle_1.png`, ...
+```powershell
+python tools/slice_sprites.py --debug
+```
 
-Kalau folder tidak ada, kucing digambar otomatis.
+Script ini mendeteksi tiap kucing di sheet, membuang label teks, membalik gambar supaya
+menghadap ke kanan, dan menyamakan ukuran kanvasnya. Dengan `--debug`, kotak hasil
+deteksi disimpan di `build/slice_debug.png` untuk dicek.
+
+Nama file yang dipakai aplikasi: `idle_*`, `walk_*`, `run_*`, `sit_*`, `look_*`, `lie_*`,
+`jump_*` (0 ancang-ancang, 1 naik, 2 turun, 3 mendarat), `sleep_0`, `love_0`, `happy_0`,
+`scratch_0`, `confused_0`, `surprised_0`, `angry_0`, dan `icon.png` untuk ikon.
