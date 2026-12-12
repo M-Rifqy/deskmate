@@ -58,28 +58,32 @@ def make_demo():
     d.rounded_rectangle([W - 96, ground + 10, W - 78, ground + 26], radius=4, fill=(244, 235, 221))  # ikon tray
 
     walk, run, lie = frames("walk"), frames("run"), frames("lie")
-    sw, sh = walk[0].size
-    seq = []                                   # (gambar, x)
-    x = -sw
+    hold = lambda name, n: [(f, None) for f in frames(name) for _ in range(n)]
+    seq = []                                   # (gambar, x); x None = di tempat
+    x = -walk[0].width
     i = 0
-    while x < 170:                             # jalan masuk dari kiri
+    while x < 150:                             # jalan masuk dari kiri
         seq.append((walk[i % len(walk)], x)); x += 7; i += 1
-    seq += [(sprite("love"), x)] * 14          # dielus
+    seq += hold("petted", 5)                   # dielus
+    seq += hold("tailchase", 2) * 2            # mengejar ekor
     i = 0
     while x < 400:                             # lari
         seq.append((run[i % len(run)], x)); x += 16; i += 1
-    seq += [(f, x) for f in lie for _ in range(2)]
-    seq += [(sprite("sleep"), x)] * 18         # tidur
-    seq += [(f, x) for f in reversed(lie) for _ in range(2)]
-    seq += [(sprite("happy"), x)] * 8
+    seq += hold("yawn", 4)
+    seq += hold("lie", 2)
+    seq += hold("sleep", 4) * 2                # tidur, napas naik-turun
+    seq += [(f, None) for f in reversed(lie) for _ in range(2)]
+    seq += hold("stretch", 3)
     i = 0
     while x < W + 10:                          # jalan keluar ke kanan
         seq.append((walk[i % len(walk)], x)); x += 7; i += 1
 
     out = []
     for img, px in seq:
+        px = x_last if px is None else px
+        x_last = px
         f = bg.copy()
-        f.paste(img, (int(px), ground - sh + 3), img)
+        f.paste(img, (int(px), ground - img.height + 3), img)
         out.append(f.convert("P", palette=Image.ADAPTIVE, colors=96))
     out[0].save(DOCS / "demo.gif", save_all=True, append_images=out[1:], duration=70, loop=0, optimize=True)
     return len(out)
@@ -87,12 +91,15 @@ def make_demo():
 
 # ---------------- poses.png ----------------
 POSES = [("idle", 0, "Chill"), ("walk", 1, "Walk"), ("run", 3, "Run"), ("sit", 0, "Sit"),
-         ("look", 2, "Look around"), ("sleep", 0, "Nap"), ("jump", 2, "Jump"), ("love", 0, "Petted"),
-         ("happy", 0, "Happy"), ("scratch", 0, "Scratch"), ("confused", 0, "Confused"), ("angry", 0, "Grumpy")]
+         ("look", 2, "Look around"), ("pounce", 1, "Pounce"),
+         ("yawn", 2, "Yawn"), ("sleep", 1, "Nap"), ("stretch", 1, "Stretch"), ("groom", 1, "Groom"),
+         ("tailchase", 3, "Tail chase"), ("meow", 1, "Meow"),
+         ("petted", 2, "Petted"), ("belly", 1, "Belly up"), ("knead", 0, "Kneading"),
+         ("held", 1, "Picked up"), ("fall", 1, "Falling"), ("angry", 0, "Grumpy")]
 
 
 def make_poses():
-    cols, cw, chh, gap = 6, 150, 150, 12
+    cols, cw, chh, gap = 6, 150, 172, 12
     rows = (len(POSES) + cols - 1) // cols
     W = cols * cw + (cols + 1) * gap
     H = rows * chh + (rows + 1) * gap
@@ -104,9 +111,9 @@ def make_poses():
         cy = gap + (k // cols) * (chh + gap)
         d.rounded_rectangle([cx, cy, cx + cw, cy + chh], radius=16, fill=(247, 241, 236), outline=(230, 220, 212))
         s = sprite(name, i)
-        img.alpha_composite(s, (cx + (cw - s.width) // 2, cy + 112 - s.height))
+        img.alpha_composite(s, (cx + (cw - s.width) // 2, cy + 136 - s.height))
         tw = d.textlength(label, font=f)
-        d.text((cx + (cw - tw) / 2, cy + 118), label, fill=(92, 64, 52), font=f)
+        d.text((cx + (cw - tw) / 2, cy + 140), label, fill=(92, 64, 52), font=f)
     img.save(DOCS / "poses.png")
 
 

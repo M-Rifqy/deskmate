@@ -45,13 +45,14 @@ Perfect company for work, study, or just making your desktop feel a little more 
 
 | When | What she does |
 |---|---|
-| 🐾 On her own | Strolls around, runs now and then, sits, looks around, or jumps |
-| 😺 Feeling playful | Scratches, looks happy, or gets a little confused |
-| 😴 Getting tired | Lies down, naps with a "zzz", then wakes up on her own |
-| 💕 You click her | She's happy and hearts pop up |
+| 🐾 On her own | Strolls around, runs now and then, sits, looks around, jumps, and turns around when she reaches the edge |
+| 😺 Feeling playful | Chases her own tail, pounces, swats the air, meows, or grooms her paws |
+| 😴 Getting tired | Yawns, lies down, naps with a "zzz", then wakes up with a big stretch |
+| 💕 You click her | She leans into the pet and hearts pop up |
+| 🥰 You keep petting her | She rolls onto her back, then happily kneads ("makes biscuits") |
 | ❓ You click her while she's asleep | She wakes up confused |
-| ❗ You pick her up | She's startled. Hold her too long and she gets grumpy 💢 |
-| 🪂 You let go | She falls and lands back on the taskbar |
+| ❗ You pick her up | She dangles with her legs swinging. Hold her too long and she gets grumpy 💢 |
+| 🪂 You let go | She falls, paws flailing, and lands back on the taskbar |
 
 ## Features
 
@@ -79,6 +80,7 @@ Perfect company for work, study, or just making your desktop feel a little more 
 | Action | Result |
 |---|---|
 | **Click** the cat | Pet her 💕 |
+| **Click 3 times** quickly | She rolls over for belly rubs |
 | **Click + drag** the cat | Pick her up and move her |
 | **Right-click** the cat | Open the menu |
 | **Click** the cat icon in the tray | Show / hide the cat |
@@ -170,23 +172,34 @@ Output:
 <details>
 <summary><b>Replacing or updating the sprites</b></summary>
 
-The cat images in `sprites/` are cut automatically from `assets/spritesheet.webp`:
+The cat images in `sprites/` are cut automatically from the sprite sheets in `assets/`.
+Run both scripts, in this order:
 
 ```powershell
 python tools/slice_sprites.py --debug
+python tools/slice_v2.py
 ```
 
-The script detects each cat on the sheet, strips out the text labels, flips the images to face right,
-and puts them all on the same canvas size. With `--debug`, it saves the detected boxes to `build/slice_debug.png`.
+- `slice_sprites.py` cuts the original sheet (`assets/spritesheet.webp`). With `--debug`,
+  it saves the detected boxes to `build/slice_debug.png`.
+- `slice_v2.py` cuts the newer sheets in `assets/v2/`. It finds each labelled row,
+  separates frames that touch, and scales every sheet so the cat is the same size everywhere.
+  The `SELECT` table at the top picks which sheet each animation comes from.
+
+Both scripts strip out the text labels and flip the images to face right.
 
 Files the app uses:
 
 | File | Purpose |
 |---|---|
-| `idle_*`, `walk_*`, `run_*`, `sit_*`, `look_*` | Looping animations |
-| `lie_*` | Lying down (also played in reverse when waking up) |
-| `jump_0` … `jump_3` | Crouch, rise, fall, land |
-| `sleep_0`, `love_0`, `happy_0`, `scratch_0`, `confused_0`, `surprised_0`, `angry_0` | Single poses |
+| `idle_*`, `walk_*`, `run_*`, `sit_*`, `look_*` | Everyday movement |
+| `turn_*` | Turning around |
+| `yawn_*`, `lie_*`, `sleep_*`, `stretch_*` | Nap routine (`lie_*` also plays in reverse when waking up) |
+| `groom_*`, `tailchase_*`, `meow_*`, `swat_*`, `pounce_ready_*`, `pounce_*` | Playful idle activities |
+| `petted_*`, `belly_*`, `knead_*` | Petting reactions |
+| `held_*`, `fall_*`, `land_*` | Being picked up, dropped, and landing |
+| `jump_0` … `jump_3` | Jumping on her own: crouch, rise, fall, land |
+| `happy_0`, `scratch_0`, `confused_0`, `angry_0` | Single poses |
 | `icon.png` | Tray & app icon |
 
 After changing the sprites, regenerate the README images with:
@@ -203,7 +216,10 @@ python tools/make_readme_media.py
 desktop_pet.py              main app
 sprites/                    cat animation frames (sliced)
 assets/spritesheet.webp     original sprite sheet
-tools/slice_sprites.py      sprite sheet slicer
+assets/v2/                  extra sprite sheets (more animations, props)
+tools/slice_sprites.py      slicer for the original sheet
+tools/slice_v2.py           slicer for the extra sheets
+tools/sheetlib.py           shared sprite detection helpers
 tools/make_readme_media.py  README image generator
 docs/                       README images
 build.ps1                   builds the exe + installer

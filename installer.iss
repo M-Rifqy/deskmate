@@ -1,6 +1,6 @@
 ; Installer Deskmate (Inno Setup 6). Dibuild otomatis oleh build.ps1.
 #define AppName "Deskmate"
-#define AppVersion "1.2.0"
+#define AppVersion "1.3.0"
 #define AppExe "Deskmate.exe"
 
 [Setup]

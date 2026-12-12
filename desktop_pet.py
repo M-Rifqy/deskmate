@@ -3,13 +3,13 @@ Deskmate - kucing ragdoll yang jalan-jalan di atas taskbar Windows.
 
 Jalankan:   pythonw desktop_pet.py   (tanpa jendela console)
 Kontrol:
-  - Klik kucing         : dia senang (muncul hati)
-  - Klik kiri + drag    : angkat kucing, lepas -> jatuh lagi
+  - Klik kucing         : dia senang (muncul hati); klik 3x cepat -> berguling & menguleni
+  - Klik kiri + drag    : angkat kucing (lama-lama kesal), lepas -> jatuh lagi
   - Klik kanan kucing   : menu (sembunyikan, kecepatan, jalan otomatis, keluar)
   - Ikon kucing di tray : menu yang sama; klik ikon untuk tampil/sembunyi
 
-Gambar kucing ada di folder "sprites" (dibuat dari assets/spritesheet.webp oleh
-tools/slice_sprites.py). Semua frame menghadap ke KANAN dan berukuran sama.
+Gambar kucing ada di folder "sprites" (dibuat dari assets/ oleh tools/slice_sprites.py
+lalu tools/slice_v2.py). Semua frame menghadap ke KANAN dan rata bawah.
 """
 import ctypes
 import json
@@ -18,6 +18,7 @@ import queue
 import random
 import sys
 import threading
+import time
 import tkinter as tk
 import winreg
 from pathlib import Path
@@ -48,23 +49,42 @@ SPRITE_DIR = RES_DIR / "sprites"
 CONFIG_FILE = Path(os.environ.get("APPDATA", Path.home())) / APP_NAME / "config.json"
 RUN_KEY = r"Software\Microsoft\Windows\CurrentVersion\Run"
 
-# state -> (nama sprite, tick per frame, mode putar: loop | once | reverse | hold)
+# state -> (nama sprite, tick per frame, mode putar: loop | once | reverse)
 ANIMS = {
-    "idle":  ("idle", 9, "loop"),
-    "walk":  ("walk", 6, "loop"),
-    "run":   ("run", 3, "loop"),
-    "sit":   ("sit", 14, "loop"),
-    "look":  ("look", 25, "once"),
-    "lie":   ("lie", 10, "once"),
-    "sleep": ("sleep", 1, "hold"),
-    "wake":  ("lie", 8, "reverse"),
-    "hop":   ("jump", 1, "hold"),          # ancang-ancang (jump_0)
-    "land":  ("jump", 1, "hold"),          # mendarat (jump_3), frame dipilih manual
+    "idle":         ("idle", 9, "loop"),
+    "walk":         ("walk", 5, "loop"),
+    "run":          ("run", 3, "loop"),
+    "sit":          ("sit", 14, "loop"),
+    "look":         ("look", 25, "once"),
+    "turn":         ("turn", 4, "once"),
+    "yawn":         ("yawn", 12, "once"),
+    "lie":          ("lie", 10, "once"),
+    "sleep":        ("sleep", 22, "loop"),
+    "wake":         ("lie", 8, "reverse"),
+    "stretch":      ("stretch", 10, "once"),
+    "groom":        ("groom", 10, "loop"),
+    "tailchase":    ("tailchase", 4, "loop"),
+    "meow":         ("meow", 12, "loop"),
+    "swat":         ("swat", 8, "loop"),
+    "pounce_ready": ("pounce_ready", 7, "loop"),
+    "pounce":       ("pounce", 6, "once"),
+    "petted":       ("petted", 14, "once"),
+    "belly":        ("belly", 12, "once"),
+    "knead":        ("knead", 9, "loop"),
+    "held":         ("held", 8, "loop"),
+    "fall":         ("fall", 6, "loop"),
+    "land":         ("land", 5, "once"),
 }
 # aktivitas acak saat kucing bebas: (state, bobot)
-CHOICES = [("walk", 30), ("run", 5), ("idle", 15), ("sit", 15), ("look", 8),
-           ("lie", 7), ("hop", 4), ("happy", 3), ("scratch", 3), ("confused", 2)]
-REACTIONS = {"happy", "scratch", "confused", "love", "surprised", "angry"}
+CHOICES = [("walk", 28), ("run", 5), ("idle", 12), ("sit", 12), ("look", 6), ("nap", 7),
+           ("hop", 3), ("groom", 6), ("tailchase", 3), ("meow", 4), ("swat", 3), ("pounce", 4),
+           ("happy", 2), ("scratch", 2), ("confused", 1)]
+# lama aktivitas (tick) untuk animasi berulang
+DURATIONS = {"walk": (90, 300), "run": (30, 90), "idle": (90, 200), "sit": (150, 320),
+             "groom": (90, 150), "tailchase": (60, 100), "meow": (36, 60), "swat": (48, 80),
+             "pounce_ready": (40, 70), "knead": (100, 160), "sleep": (400, 900)}
+REACTIONS = {"happy", "scratch", "confused", "surprised", "angry"}   # pose tunggal
+GROUND_MOVES = {"walk", "run"}
 
 
 def get_work_area():
@@ -157,8 +177,9 @@ class Pet:
         self.root.config(bg=TRANSPARENT)
 
         self.sprites = load_sprites()
-        sample = self.sprites["idle"][0][1]
-        self.w, self.h = sample.width(), sample.height()
+        all_frames = [f[1] for frames in self.sprites.values() for f in frames]
+        self.w = max(f.width() for f in all_frames)          # jendela muat untuk frame terbesar
+        self.h = max(f.height() for f in all_frames)
 
         self.canvas = tk.Canvas(self.root, width=self.w, height=self.h,
                                 bg=TRANSPARENT, highlightthickness=0)
@@ -171,6 +192,10 @@ class Pet:
         self.y = self.ground
         self.vx = self.vy = 0
         self.dir = random.choice([-1, 1])
+        self.ticks = 0                             # jumlah tick sejak mulai
+        self.clicks = []                           # waktu klik terakhir (untuk elusan beruntun)
+        self.after_turn = None                     # aktivitas setelah balik badan
+        self.air_kind = "fall"                     # "hop" (lompat sendiri) atau "fall" (dijatuhkan)
         self.set_state("idle", 60)
 
         self.press = None                          # posisi mouse saat ditekan
@@ -284,63 +309,91 @@ class Pet:
         name, rate, _ = ANIMS[state]
         return len(self.frames(name)) * rate
 
+    def start(self, state):
+        """Mulai aktivitas dengan durasi yang cocok."""
+        if state in DURATIONS:
+            self.set_state(state, random.randint(*DURATIONS[state]))
+        elif state in ANIMS:
+            self.set_state(state, self.anim_length(state))
+        elif state == "nap":                        # menguap -> rebahan -> tidur
+            self.start("yawn")
+        elif state == "pounce":                     # kuda-kuda dulu, lalu menerkam
+            self.start("pounce_ready")
+        elif state == "hop":
+            self.set_state("hop", 8)
+        else:                                       # pose tunggal: happy / scratch / confused
+            self.set_state(state, random.randint(50, 90))
+
+    def turn_then(self, state):
+        """Balik badan dengan animasi, lalu lanjut ke aktivitas berikutnya."""
+        self.after_turn = state
+        self.start("turn")
+
     def pick_next(self):
         state = random.choices([c for c, _ in CHOICES], weights=[w for _, w in CHOICES])[0]
         if random.random() < 0.35:
-            self.dir *= -1
-        if state == "walk":
-            self.set_state("walk", random.randint(90, 300))
-        elif state == "run":
-            self.set_state("run", random.randint(30, 90))
-        elif state == "idle":
-            self.set_state("idle", random.randint(90, 200))
-        elif state == "sit":
-            self.set_state("sit", random.randint(150, 320))
-        elif state in ("look", "lie"):
-            self.set_state(state, self.anim_length(state))
-        elif state == "hop":
-            self.set_state("hop", 8)
-        else:                                       # happy / scratch / confused
-            self.set_state(state, random.randint(50, 90))
+            self.turn_then(state)
+        else:
+            self.start(state)
 
     def on_state_end(self):
-        if self.state == "lie":
-            self.set_state("sleep", random.randint(400, 900))
-        elif self.state == "sleep":
-            self.set_state("wake", self.anim_length("wake"))
-        elif self.state == "wake":
-            self.set_state("sit", random.randint(90, 180))
-        elif self.state == "hop":                   # lompat!
+        s = self.state
+        if s == "turn":
+            self.dir *= -1
+            nxt, self.after_turn = self.after_turn or "idle", None
+            self.start(nxt)
+        elif s == "yawn":
+            self.start("lie")
+        elif s == "lie":
+            self.start("sleep")
+        elif s == "sleep":
+            self.start("wake")
+        elif s == "wake":
+            self.start("stretch")
+        elif s == "pounce_ready":
+            self.start("pounce")
+        elif s == "belly":
+            self.start("knead")
+        elif s == "hop":                            # lompat!
             self.vy = -11
             self.vx = SPEEDS[self.speed_name] * self.dir * 1.5
+            self.air_kind = "hop"
             self.set_state("air", 0)
         else:
             self.pick_next()
 
     def update(self):
+        self.ticks += 1
         self.t += 1
         if self.dragging:
-            if self.t == 90:                         # diangkat kelamaan -> kesal
+            if self.state == "held" and time.monotonic() - self.drag_started > 3:  # diangkat kelamaan -> kesal
                 self.state = "angry"
             return
 
         if self.y < self.ground or self.vy < 0:     # di udara: jatuh / lompat
             if self.state != "air":
+                self.air_kind = "fall"
                 self.set_state("air", 0)
             self.vy += GRAVITY
             self.y += self.vy
             self.x = max(self.left, min(self.x + self.vx, self.right - self.w))
             if self.y >= self.ground:
                 self.y, self.vx, self.vy = self.ground, 0, 0
-                self.set_state("land", 10)
+                self.start("land")
             return
 
-        if self.state in ("walk", "run"):
+        step = 0
+        if self.state in GROUND_MOVES:
             step = SPEEDS[self.speed_name] * (RUN_FACTOR if self.state == "run" else 1)
+        elif self.state == "pounce":
+            step = SPEEDS[self.speed_name] * 4
+        if step:
             self.x += step * self.dir
             if self.x <= self.left or self.x >= self.right - self.w:
-                self.dir *= -1                       # balik arah di pinggir layar
                 self.x = max(self.left, min(self.x, self.right - self.w))
+                if self.state in GROUND_MOVES:      # sampai pinggir layar: balik badan
+                    self.turn_then(self.state)
+                    return
 
         if self.t >= self.duration:
             self.on_state_end()
@@ -348,11 +401,13 @@ class Pet:
     def current_image(self):
         s = self.state
         if s == "air":
-            frame = self.frames("jump")[1 if self.vy < 0 else 2]
+            if self.air_kind == "hop":
+                frame = self.frames("jump")[1 if self.vy < 0 else 2]
+            else:
+                fr = self.frames("fall")
+                frame = fr[(self.t // ANIMS["fall"][1]) % len(fr)]
         elif s == "hop":
             frame = self.frames("jump")[0]
-        elif s == "land":
-            frame = self.frames("jump")[-1]
         elif s in REACTIONS:
             frame = self.frames(s)[0]
         else:
@@ -393,7 +448,9 @@ class Pet:
                 return                              # belum cukup jauh, masih dianggap klik
             self.dragging = True
             self.vx = self.vy = 0
-            self.set_state("surprised", 0)
+            self.after_turn = None
+            self.drag_started = time.monotonic()
+            self.set_state("held", 0)
         self.x = e.x_root - self.press[0]
         self.y = min(self.ground, e.y_root - self.press[1])
 
@@ -401,11 +458,16 @@ class Pet:
         if self.dragging:
             self.dragging = False
             if self.y >= self.ground:
-                self.set_state("land", 10)
-        elif self.state in ("sleep", "lie"):        # dibangunkan
+                self.start("land")
+        elif self.state in ("sleep", "lie", "yawn"):  # dibangunkan
             self.set_state("confused", 60)
-        else:                                       # dielus
-            self.set_state("love", 60)
+        else:
+            self.clicks = [c for c in self.clicks if self.ticks - c < 4 * FPS] + [self.ticks]
+            if len(self.clicks) >= 3:               # dielus terus -> berguling, lalu menguleni
+                self.clicks = []
+                self.start("belly")
+            elif self.state not in ("belly", "knead"):
+                self.start("petted")
         self.press = None
 
 
