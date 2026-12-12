@@ -27,7 +27,16 @@ from PIL import Image, ImageTk
 
 APP_NAME = "Deskmate"
 TRANSPARENT = "#ff00fe"  # warna "kunci" yang dibuat tembus pandang
-SPEEDS = {"Pelan": 1, "Normal": 2, "Cepat": 3}   # px per frame saat jalan
+SPEEDS = {"Slow": 1, "Normal": 2, "Fast": 3}     # px per frame saat jalan
+OLD_SPEED_NAMES = {"Pelan": "Slow", "Cepat": "Fast"}  # nama lama di config versi 1.x
+
+# Teks yang tampil ke pengguna
+TXT_HIDE = "Hide"
+TXT_SHOW = "Show"
+TXT_SPEED = "Speed"
+TXT_AUTOSTART = "Start with Windows"
+TXT_QUIT = "Quit"
+TXT_WELCOME = "Your cat is out and about! Right-click her or this icon for settings."
 RUN_FACTOR = 3                                   # lari = jalan x 3
 FPS = 30
 GRAVITY = 1.5
@@ -171,6 +180,7 @@ class Pet:
 
         self.config = load_config()
         self.speed_name = self.config.get("speed", "Normal")
+        self.speed_name = OLD_SPEED_NAMES.get(self.speed_name, self.speed_name)
         if self.speed_name not in SPEEDS:
             self.speed_name = "Normal"
         self.speed_var = tk.StringVar(value=self.speed_name)
@@ -198,36 +208,36 @@ class Pet:
             for name in SPEEDS
         ]
         menu = pystray.Menu(
-            pystray.MenuItem(lambda item: "Sembunyikan" if self.visible else "Tampilkan",
+            pystray.MenuItem(lambda item: TXT_HIDE if self.visible else TXT_SHOW,
                              do(self.toggle_visible), default=True),
-            pystray.MenuItem("Kecepatan", pystray.Menu(*speed_items)),
-            pystray.MenuItem("Jalan otomatis saat Windows menyala",
+            pystray.MenuItem(TXT_SPEED, pystray.Menu(*speed_items)),
+            pystray.MenuItem(TXT_AUTOSTART,
                              do(lambda: self.set_autostart(not self.auto_var.get())),
                              checked=lambda item: self.auto_var.get()),
             pystray.Menu.SEPARATOR,
-            pystray.MenuItem("Keluar", do(self.quit)),
+            pystray.MenuItem(TXT_QUIT, do(self.quit)),
         )
         return pystray.Icon(APP_NAME, make_icon_image(64), APP_NAME, menu)
 
     def on_tray_ready(self, icon):
         icon.visible = True
         if not self.config.get("welcomed"):        # kasih tahu letak menu saat pertama kali
-            icon.notify("Kucingmu sudah jalan! Klik kanan kucing atau ikon ini untuk pengaturan.", APP_NAME)
+            icon.notify(TXT_WELCOME, APP_NAME)
             self.config["welcomed"] = True
             save_config(self.config)
 
     def show_menu(self, e):
         menu = tk.Menu(self.root, tearoff=0)
-        menu.add_command(label="Sembunyikan", command=self.toggle_visible)
+        menu.add_command(label=TXT_HIDE, command=self.toggle_visible)
         speed_menu = tk.Menu(menu, tearoff=0)
         for name in SPEEDS:
             speed_menu.add_radiobutton(label=name, value=name, variable=self.speed_var,
                                        command=lambda n=name: self.set_speed(n))
-        menu.add_cascade(label="Kecepatan", menu=speed_menu)
-        menu.add_checkbutton(label="Jalan otomatis saat Windows menyala", variable=self.auto_var,
+        menu.add_cascade(label=TXT_SPEED, menu=speed_menu)
+        menu.add_checkbutton(label=TXT_AUTOSTART, variable=self.auto_var,
                              command=lambda: self.set_autostart(self.auto_var.get()))
         menu.add_separator()
-        menu.add_command(label="Keluar", command=self.quit)
+        menu.add_command(label=TXT_QUIT, command=self.quit)
         try:
             menu.tk_popup(e.x_root, e.y_root)
         finally:

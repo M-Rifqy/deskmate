@@ -1,6 +1,6 @@
 ; Installer Deskmate (Inno Setup 6). Dibuild otomatis oleh build.ps1.
 #define AppName "Deskmate"
-#define AppVersion "1.1.0"
+#define AppVersion "1.2.0"
 #define AppExe "Deskmate.exe"
 
 [Setup]
@@ -25,8 +25,8 @@ SolidCompression=yes
 WizardStyle=modern
 
 [Tasks]
-Name: "desktopicon"; Description: "Buat shortcut di Desktop"
-Name: "startup"; Description: "Jalan otomatis saat Windows menyala"
+Name: "desktopicon"; Description: "Create a desktop shortcut"
+Name: "startup"; Description: "Start with Windows"
 
 [Files]
 Source: "dist\{#AppName}\*"; DestDir: "{app}"; Flags: recursesubdirs ignoreversion
@@ -40,7 +40,7 @@ Root: HKCU; Subkey: "Software\Microsoft\Windows\CurrentVersion\Run"; ValueType: 
     ValueName: "{#AppName}"; ValueData: """{app}\{#AppExe}"""; Tasks: startup
 
 [Run]
-Filename: "{app}\{#AppExe}"; Description: "Jalankan {#AppName} sekarang"; Flags: nowait postinstall skipifsilent
+Filename: "{app}\{#AppExe}"; Description: "Launch {#AppName} now"; Flags: nowait postinstall skipifsilent
 
 [Code]
 // Hapus entri "jalan otomatis" saat uninstall, termasuk yang dinyalakan dari menu aplikasi
