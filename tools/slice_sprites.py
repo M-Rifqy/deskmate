@@ -1,4 +1,4 @@
-﻿"""
+"""
 Potong assets/spritesheet.webp jadi frame PNG di folder sprites/.
 
 Jalankan:  python tools/slice_sprites.py [--debug] [--skin NAMA]

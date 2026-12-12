@@ -1,4 +1,4 @@
-﻿<p align="center">
+<p align="center">
   <img src="sprites/ragdoll/icon.png" width="120" alt="Deskmate">
 </p>
 
@@ -11,12 +11,12 @@
 </p>
 
 <p align="center">
-  <a href="https://github.com/M-Rifqy/deskmate/releases/latest/download/Deskmate-Setup.exe"><b>â¬‡ï¸ Download for Windows</b></a>
-  &nbsp;Â·&nbsp;
+  <a href="https://github.com/M-Rifqy/deskmate/releases/latest/download/Deskmate-Setup.exe"><b>⬇️ Download for Windows</b></a>
+  &nbsp;·&nbsp;
   <a href="#how-to-use">How to use</a>
-  &nbsp;Â·&nbsp;
+  &nbsp;·&nbsp;
   <a href="#faq">FAQ</a>
-  &nbsp;Â·&nbsp;
+  &nbsp;·&nbsp;
   <a href="ROADMAP.md">Roadmap</a>
 </p>
 
@@ -24,6 +24,7 @@
   <img src="https://img.shields.io/badge/Windows-10%20%7C%2011-0078D4?logo=windows&logoColor=white" alt="Windows 10 | 11">
   <img src="https://img.shields.io/github/v/release/M-Rifqy/deskmate?label=version&color=a8876f" alt="Version">
   <img src="https://img.shields.io/badge/free-no%20ads-7cb87c" alt="Free, no ads">
+  <a href="LICENSE"><img src="https://img.shields.io/badge/license-MIT-blue" alt="MIT License"></a>
 </p>
 
 <p align="center">
@@ -39,7 +40,7 @@ She strolls along your taskbar while you work, hops up onto your windows, plays 
 and curls up for a nap when you step away. She can also be a gentle work buddy, with break and water
 reminders and a built-in Pomodoro timer.
 
-Perfect company for work, study, or just making your desktop feel a little more alive. ðŸ¾
+Perfect company for work, study, or just making your desktop feel a little more alive. 🐾
 
 ## Meet the cat
 
@@ -49,17 +50,17 @@ Perfect company for work, study, or just making your desktop feel a little more 
 
 | When | What she does |
 |---|---|
-| ðŸ¾ On her own | Strolls around, runs now and then, sits, looks around, jumps, and turns around at the edge |
-| ðŸªŸ Near a window | Climbs up its side and walks on top of it. Move the window and she rides along; close it and she drops down |
-| ðŸ–¥ï¸ Two monitors | Walks from one screen to the other |
-| ðŸ˜º Feeling playful | Chases her tail, pounces, swats the air, meows, or grooms her paws |
-| ðŸ–±ï¸ Your cursor comes close | She crouches and pounces at it, or swats at it when it's above her head |
-| ðŸ˜´ Getting tired | Yawns, lies down, naps with a "zzz", then wakes up with a big stretch. Sleepier at night |
-| ðŸ’¤ You leave the computer | After 5 minutes she falls asleep, and wakes up when you come back |
-| ðŸ’• You click her | She leans into the pet and hearts pop up |
-| ðŸ¥° You keep petting her | She rolls onto her back, then happily kneads ("makes biscuits") |
-| â— You pick her up | She dangles with her legs swinging. Hold her too long and she gets grumpy ðŸ’¢ |
-| ðŸª‚ You let go | She falls, paws flailing, and lands on whatever is below: the taskbar or a window |
+| 🐾 On her own | Strolls around, runs now and then, sits, looks around, jumps, and turns around at the edge |
+| 🪟 Near a window | Climbs up its side and walks on top of it. Move the window and she rides along; close it and she drops down |
+| 🖥️ Two monitors | Walks from one screen to the other |
+| 😺 Feeling playful | Chases her tail, pounces, swats the air, meows, or grooms her paws |
+| 🖱️ Your cursor comes close | She crouches and pounces at it, or swats at it when it's above her head |
+| 😴 Getting tired | Yawns, lies down, naps with a "zzz", then wakes up with a big stretch. Sleepier at night |
+| 💤 You leave the computer | After 5 minutes she falls asleep, and wakes up when you come back |
+| 💕 You click her | She leans into the pet and hearts pop up |
+| 🥰 You keep petting her | She rolls onto her back, then happily kneads ("makes biscuits") |
+| ❗ You pick her up | She dangles with her legs swinging. Hold her too long and she gets grumpy 💢 |
+| 🪂 You let go | She falls, paws flailing, and lands on whatever is below: the taskbar or a window |
 
 ## Features
 
@@ -84,7 +85,7 @@ Perfect company for work, study, or just making your desktop feel a little more 
 Already have Deskmate? Just run the new installer. It updates in place and keeps your settings.
 
 > [!NOTE]
-> Windows may show **"Windows protected your PC"**. Click **More info â†’ Run anyway**.
+> Windows may show **"Windows protected your PC"**. Click **More info → Run anyway**.
 > This appears because Deskmate doesn't have a code-signing certificate yet, not because it's harmful.
 > The full source code is open in this repo for anyone to review.
 
@@ -92,7 +93,7 @@ Already have Deskmate? Just run the new installer. It updates in place and keeps
 
 | Action | Result |
 |---|---|
-| **Click** the cat | Pet her ðŸ’• |
+| **Click** the cat | Pet her 💕 |
 | **Click 3 times** quickly | She rolls over for belly rubs |
 | **Click + drag** the cat | Pick her up and move her (drop her on a window!) |
 | **Right-click** the cat | Open the menu |
@@ -102,9 +103,9 @@ Already have Deskmate? Just run the new installer. It updates in place and keeps
 **Menu:**
 
 - **Hide / Show**
-- **Feed** Â· **Play with yarn** Â· **Bring a box**
+- **Feed** · **Play with yarn** · **Bring a box**
 - **Start / Stop Pomodoro**: click the cat during a focus session to see how much time is left
-- **Speed** Â· **Size** Â· **Cats** (1 to 3)
+- **Speed** · **Size** · **Cats** (1 to 3)
 - **Settings...**: everything else, including reminders and language
 - **Start with Windows**
 - **Check for updates**
@@ -154,7 +155,7 @@ You can add Deskmate to your antivirus exceptions, or run it straight from the s
 <details>
 <summary><b>The cat keeps climbing on my windows. Can I turn that off?</b></summary>
 
-Yes: **Settings â†’ Climb on top of windows**. The same goes for playing with the cursor and napping when you're away.
+Yes: **Settings → Climb on top of windows**. The same goes for playing with the cursor and napping when you're away.
 </details>
 
 <details>
@@ -166,7 +167,7 @@ Right-click the cat or the tray icon, then choose **Quit**. She says goodbye fir
 <details>
 <summary><b>How do I uninstall it?</b></summary>
 
-Open **Settings â†’ Apps**, find **Deskmate**, and click **Uninstall**.
+Open **Settings → Apps**, find **Deskmate**, and click **Uninstall**.
 The "start with Windows" setting is cleaned up too.
 </details>
 
@@ -244,7 +245,7 @@ python tools/slice_v2.py
 
 **Adding a skin** (another cat): put recolored copies of the four sheets in `assets/skins/<name>/`
 (`spritesheet.webp`, `sheet_b.webp`, `sheet_c.webp`, `sheet_d.webp`, same layout as the originals) and run
-both scripts with `--skin <name>`. The new cat shows up in **Settings â†’ Cat** automatically.
+both scripts with `--skin <name>`. The new cat shows up in **Settings → Cat** automatically.
 
 Animations that don't have their own sprite yet fall back to a similar one (see `FALLBACK` in `deskmate/brain.py`):
 `wave_hello` and `wave_bye` use `meow`, `hang` uses `held`, `laptop_focus` and `pillow_sleep` use `sleep`.
@@ -282,6 +283,11 @@ build.ps1, installer.iss    exe + installer
 ```
 </details>
 
+## License
+
+Deskmate, including its code and cat artwork, is released under the [MIT License](LICENSE).
+You're free to use, change, and share it, as long as the copyright notice stays included.
+
 ---
 
-<p align="center">Made with ðŸ¤ by <a href="https://github.com/M-Rifqy">M-Rifqy</a></p>
+<p align="center">Made with 🤍 by <a href="https://github.com/M-Rifqy">M-Rifqy</a></p>

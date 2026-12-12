@@ -1,4 +1,4 @@
-﻿"""Tes pengaturan, teks, lingkungan, pengingat, sprite, dan cek pembaruan."""
+"""Tes pengaturan, teks, lingkungan, pengingat, sprite, dan cek pembaruan."""
 import json
 import tempfile
 import unittest

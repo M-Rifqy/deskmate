@@ -1,4 +1,4 @@
-﻿"""
+"""
 Potong sprite sheet tambahan (assets/v2/sheet_*.webp) dan simpan animasi terpilih ke sprites/.
 
 Skin lain: tambahkan --skin NAMA (sheet_b/c/d.webp di assets/skins/NAMA/).

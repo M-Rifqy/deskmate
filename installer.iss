@@ -1,4 +1,4 @@
-﻿; Installer Deskmate (Inno Setup 6). Dibuild otomatis oleh build.ps1.
+; Installer Deskmate (Inno Setup 6). Dibuild otomatis oleh build.ps1.
 #define AppName "Deskmate"
 ; Versi diambil dari deskmate/__init__.py oleh build.ps1 (/DAppVersion=...)
 #ifndef AppVersion
