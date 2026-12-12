@@ -5,147 +5,147 @@
 <h1 align="center">Deskmate</h1>
 
 <p align="center">
-  <b>Teman kucing kecil yang tinggal di atas taskbar kamu.</b><br>
-  Dia jalan-jalan, lari, duduk, ketiduran, dan senang kalau kamu elus.
+  <b>A tiny cat that lives on top of your taskbar.</b><br>
+  She walks, runs, sits, dozes off, and loves a good pet.
 </p>
 
 <p align="center">
-  <a href="https://github.com/M-Rifqy/deskmate/releases/latest/download/Deskmate-Setup.exe"><b>⬇️ Download untuk Windows</b></a>
+  <a href="https://github.com/M-Rifqy/deskmate/releases/latest/download/Deskmate-Setup.exe"><b>⬇️ Download for Windows</b></a>
   &nbsp;·&nbsp;
-  <a href="#cara-pakai">Cara pakai</a>
+  <a href="#how-to-use">How to use</a>
   &nbsp;·&nbsp;
-  <a href="#pertanyaan-umum">FAQ</a>
+  <a href="#faq">FAQ</a>
 </p>
 
 <p align="center">
   <img src="https://img.shields.io/badge/Windows-10%20%7C%2011-0078D4?logo=windows&logoColor=white" alt="Windows 10 | 11">
-  <img src="https://img.shields.io/github/v/release/M-Rifqy/deskmate?label=versi&color=a8876f" alt="Versi">
-  <img src="https://img.shields.io/badge/gratis-tanpa%20iklan-7cb87c" alt="Gratis">
+  <img src="https://img.shields.io/github/v/release/M-Rifqy/deskmate?label=version&color=a8876f" alt="Version">
+  <img src="https://img.shields.io/badge/free-no%20ads-7cb87c" alt="Free, no ads">
 </p>
 
 <p align="center">
-  <img src="docs/demo.gif" alt="Kucing Deskmate berjalan di atas taskbar" width="720">
+  <img src="docs/demo.gif" alt="Deskmate cat walking on the taskbar" width="720">
 </p>
 
 ---
 
-## Apa itu Deskmate?
+## What is Deskmate?
 
-Deskmate adalah **desktop pet**: kucing ragdoll bergaya pixel art yang hidup di layar komputermu.
-Dia berjalan di atas taskbar sementara kamu bekerja, tanpa mengganggu jendela lain.
-Kadang dia lari, kadang duduk melihat sekeliling, dan kalau sudah capek, dia rebahan lalu tidur.
+Deskmate is a **desktop pet**: a pixel-art Ragdoll cat that lives on your screen.
+She strolls along your taskbar while you work, without getting in the way of your windows.
+Sometimes she runs, sometimes she sits and looks around, and when she gets tired, she lies down for a nap.
 
-Cocok untuk menemani kerja, belajar, atau sekadar membuat desktop terasa lebih hidup. 🐾
+Perfect company for work, study, or just making your desktop feel a little more alive. 🐾
 
-## Kenali tingkahnya
+## Meet the cat
 
 <p align="center">
-  <img src="docs/poses.png" alt="Pose-pose kucing Deskmate" width="860">
+  <img src="docs/poses.png" alt="Deskmate cat poses" width="860">
 </p>
 
-| Kapan | Apa yang dia lakukan |
+| When | What she does |
 |---|---|
-| 🐾 Sendirian | Jalan santai, sesekali lari, duduk, menoleh ke sekeliling, atau melompat |
-| 😺 Lagi iseng | Garuk-garuk, terlihat senang, atau bingung sendiri |
-| 😴 Mulai capek | Rebahan, lalu tidur dengan "zzz", dan bangun sendiri setelahnya |
-| 💕 Kamu klik | Dia senang dan muncul hati |
-| ❓ Kamu klik saat tidur | Dia terbangun kebingungan |
-| ❗ Kamu angkat | Dia kaget. Kalau terlalu lama diangkat, dia jadi kesal 💢 |
-| 🪂 Kamu lepas | Dia jatuh dan mendarat lagi di taskbar |
+| 🐾 On her own | Strolls around, runs now and then, sits, looks around, or jumps |
+| 😺 Feeling playful | Scratches, looks happy, or gets a little confused |
+| 😴 Getting tired | Lies down, naps with a "zzz", then wakes up on her own |
+| 💕 You click her | She's happy and hearts pop up |
+| ❓ You click her while she's asleep | She wakes up confused |
+| ❗ You pick her up | She's startled. Hold her too long and she gets grumpy 💢 |
+| 🪂 You let go | She falls and lands back on the taskbar |
 
-## Fitur
+## Features
 
-- **Selalu di atas, tidak menghalangi**: kucing kecil berada di atas jendela lain, tapi hanya sebesar tubuhnya.
-- **Interaktif**: klik untuk mengelus, drag untuk memindahkan.
-- **Ikon di tray**: semua pengaturan ada di menu, tidak perlu tahu trik khusus.
-- **Atur kecepatan**: Pelan, Normal, atau Cepat.
-- **Jalan otomatis saat Windows menyala**: bisa dinyalakan atau dimatikan kapan saja.
-- **Ringan & offline**: tidak butuh internet, tidak mengumpulkan data apa pun.
-- **Mudah dipasang dan dihapus**: installer biasa, tidak perlu hak admin.
+- **Always on top, never in the way**: she stays above your windows, but only takes up the space of her own body.
+- **Interactive**: click to pet her, drag to move her.
+- **Tray icon**: every setting lives in one menu, no hidden tricks to learn.
+- **Adjustable speed**: Slow, Normal, or Fast.
+- **Start with Windows**: turn it on or off anytime.
+- **Lightweight & offline**: no internet needed, no data collected.
+- **Easy to install and remove**: a regular installer, no admin rights required.
 
 ## Install
 
 1. **[Download `Deskmate-Setup.exe`](https://github.com/M-Rifqy/deskmate/releases/latest/download/Deskmate-Setup.exe)**
-2. Buka file tersebut, lalu ikuti langkah instalasinya.
-3. Selesai! Kucingmu akan muncul di atas taskbar.
+2. Open the file and follow the setup steps.
+3. Done! Your cat will appear on top of the taskbar.
 
 > [!NOTE]
-> Windows mungkin menampilkan **"Windows protected your PC"**. Klik **More info → Run anyway**.
-> Peringatan ini muncul karena Deskmate belum memiliki sertifikat *code signing* (berbayar), bukan karena berbahaya.
-> Kode sumbernya terbuka di repo ini dan bisa diperiksa siapa saja.
+> Windows may show **"Windows protected your PC"**. Click **More info → Run anyway**.
+> This appears because Deskmate doesn't have a (paid) code-signing certificate yet, not because it's harmful.
+> The full source code is open in this repo for anyone to review.
 
-## Cara pakai
+## How to use
 
-| Aksi | Hasil |
+| Action | Result |
 |---|---|
-| **Klik** kucing | Elus dia 💕 |
-| **Klik + drag** kucing | Angkat dan pindahkan |
-| **Klik kanan** kucing | Buka menu |
-| **Klik** ikon kucing di tray | Tampilkan / sembunyikan kucing |
-| **Klik kanan** ikon di tray | Buka menu |
+| **Click** the cat | Pet her 💕 |
+| **Click + drag** the cat | Pick her up and move her |
+| **Right-click** the cat | Open the menu |
+| **Click** the cat icon in the tray | Show / hide the cat |
+| **Right-click** the tray icon | Open the menu |
 
-**Isi menu:**
+**Menu options:**
 
-- **Sembunyikan / Tampilkan**: istirahatkan kucing sebentar
-- **Kecepatan**: Pelan · Normal · Cepat
-- **Jalan otomatis saat Windows menyala**
-- **Keluar**
+- **Hide / Show**: give the cat a break
+- **Speed**: Slow · Normal · Fast
+- **Start with Windows**
+- **Quit**
 
 > [!TIP]
-> Ikon tray kadang tersembunyi di balik tanda **^** di pojok kanan bawah.
-> Drag ikon kucing ke taskbar supaya selalu terlihat.
+> The tray icon is sometimes hidden behind the **^** arrow in the bottom-right corner.
+> Drag the cat icon onto the taskbar to keep it always visible.
 
-## Pertanyaan umum
+## FAQ
 
 <details>
-<summary><b>Apakah Deskmate aman?</b></summary>
+<summary><b>Is Deskmate safe?</b></summary>
 
-Ya. Deskmate tidak memakai internet, tidak mengumpulkan data, dan tidak butuh hak admin.
-Satu-satunya yang dia simpan adalah pengaturanmu di `%APPDATA%\Deskmate\config.json`.
-Seluruh kode sumbernya ada di repo ini.
+Yes. Deskmate doesn't use the internet, doesn't collect any data, and doesn't need admin rights.
+The only thing it saves is your settings, in `%APPDATA%\Deskmate\config.json`.
+All of its source code is in this repo.
 </details>
 
 <details>
-<summary><b>Antivirus saya menandai Deskmate sebagai virus.</b></summary>
+<summary><b>My antivirus flags Deskmate as a virus.</b></summary>
 
-Ini *false positive* yang cukup umum terjadi pada aplikasi Python yang dibundel jadi `.exe`.
-Kamu bisa menambahkan Deskmate ke daftar pengecualian antivirus, atau menjalankannya langsung dari kode sumber
-(lihat [Untuk developer](#untuk-developer)).
+This is a fairly common *false positive* for Python apps bundled into an `.exe`.
+You can add Deskmate to your antivirus exceptions, or run it straight from the source code
+(see [For developers](#for-developers)).
 </details>
 
 <details>
-<summary><b>Bagaimana cara menutup Deskmate?</b></summary>
+<summary><b>How do I close Deskmate?</b></summary>
 
-Klik kanan kucing atau ikon tray, lalu pilih **Keluar**.
+Right-click the cat or the tray icon, then choose **Quit**.
 </details>
 
 <details>
-<summary><b>Bagaimana cara menghapus (uninstall)?</b></summary>
+<summary><b>How do I uninstall it?</b></summary>
 
-Buka **Settings → Apps**, cari **Deskmate**, lalu klik **Uninstall**.
-Pengaturan "jalan otomatis" juga ikut dibersihkan.
+Open **Settings → Apps**, find **Deskmate**, and click **Uninstall**.
+The "start with Windows" setting is cleaned up too.
 </details>
 
 <details>
-<summary><b>Kenapa kucingnya tidak muncul di monitor kedua?</b></summary>
+<summary><b>Why doesn't the cat show up on my second monitor?</b></summary>
 
-Untuk saat ini Deskmate hanya berjalan di taskbar monitor utama.
+For now, Deskmate only walks on the taskbar of your main monitor.
 </details>
 
 <details>
-<summary><b>Apakah bisa di Mac atau Linux?</b></summary>
+<summary><b>Is it available for Mac or Linux?</b></summary>
 
-Belum. Saat ini Deskmate hanya tersedia untuk Windows 10 dan 11.
+Not yet. Deskmate currently supports Windows 10 and 11 only.
 </details>
 
 ---
 
-## Untuk developer
+## For developers
 
 <details>
-<summary><b>Menjalankan dari kode sumber</b></summary>
+<summary><b>Run from source</b></summary>
 
-Butuh Python 3.10+.
+Requires Python 3.10+.
 
 ```powershell
 pip install -r requirements.txt
@@ -154,42 +154,42 @@ pythonw desktop_pet.py
 </details>
 
 <details>
-<summary><b>Build aplikasi & installer</b></summary>
+<summary><b>Build the app & installer</b></summary>
 
-Butuh [Inno Setup 6](https://jrsoftware.org/isinfo.php) untuk membuat installer.
+Building the installer requires [Inno Setup 6](https://jrsoftware.org/isinfo.php).
 
 ```powershell
 powershell -ExecutionPolicy Bypass -File build.ps1
 ```
 
-Hasilnya:
-- `dist\Deskmate\Deskmate.exe`: aplikasinya
-- `dist\Deskmate-Setup.exe`: installer
+Output:
+- `dist\Deskmate\Deskmate.exe`: the app
+- `dist\Deskmate-Setup.exe`: the installer
 </details>
 
 <details>
-<summary><b>Mengganti atau memperbarui sprite</b></summary>
+<summary><b>Replacing or updating the sprites</b></summary>
 
-Gambar kucing di `sprites/` dipotong otomatis dari `assets/spritesheet.webp`:
+The cat images in `sprites/` are cut automatically from `assets/spritesheet.webp`:
 
 ```powershell
 python tools/slice_sprites.py --debug
 ```
 
-Script ini mendeteksi tiap kucing di sheet, membuang label teks, membalik gambar supaya menghadap ke kanan,
-dan menyamakan ukuran kanvasnya. Dengan `--debug`, kotak hasil deteksi disimpan di `build/slice_debug.png`.
+The script detects each cat on the sheet, strips out the text labels, flips the images to face right,
+and puts them all on the same canvas size. With `--debug`, it saves the detected boxes to `build/slice_debug.png`.
 
-Nama file yang dipakai aplikasi:
+Files the app uses:
 
-| File | Kegunaan |
+| File | Purpose |
 |---|---|
-| `idle_*`, `walk_*`, `run_*`, `sit_*`, `look_*` | Animasi berulang |
-| `lie_*` | Rebahan (juga diputar terbalik saat bangun) |
-| `jump_0` … `jump_3` | Ancang-ancang, naik, turun, mendarat |
-| `sleep_0`, `love_0`, `happy_0`, `scratch_0`, `confused_0`, `surprised_0`, `angry_0` | Pose tunggal |
-| `icon.png` | Ikon tray & aplikasi |
+| `idle_*`, `walk_*`, `run_*`, `sit_*`, `look_*` | Looping animations |
+| `lie_*` | Lying down (also played in reverse when waking up) |
+| `jump_0` … `jump_3` | Crouch, rise, fall, land |
+| `sleep_0`, `love_0`, `happy_0`, `scratch_0`, `confused_0`, `surprised_0`, `angry_0` | Single poses |
+| `icon.png` | Tray & app icon |
 
-Setelah mengganti sprite, perbarui gambar README dengan:
+After changing the sprites, regenerate the README images with:
 
 ```powershell
 python tools/make_readme_media.py
@@ -197,20 +197,20 @@ python tools/make_readme_media.py
 </details>
 
 <details>
-<summary><b>Struktur proyek</b></summary>
+<summary><b>Project structure</b></summary>
 
 ```
-desktop_pet.py            aplikasi utama
-sprites/                  frame animasi kucing (hasil potongan)
-assets/spritesheet.webp   sprite sheet asli
-tools/slice_sprites.py    pemotong sprite sheet
-tools/make_readme_media.py  pembuat gambar README
-docs/                     gambar untuk README
-build.ps1                 build exe + installer
-installer.iss             script installer (Inno Setup)
+desktop_pet.py              main app
+sprites/                    cat animation frames (sliced)
+assets/spritesheet.webp     original sprite sheet
+tools/slice_sprites.py      sprite sheet slicer
+tools/make_readme_media.py  README image generator
+docs/                       README images
+build.ps1                   builds the exe + installer
+installer.iss               installer script (Inno Setup)
 ```
 </details>
 
 ---
 
-<p align="center">Dibuat dengan 🤍 oleh <a href="https://github.com/M-Rifqy">M-Rifqy</a></p>
+<p align="center">Made with 🤍 by <a href="https://github.com/M-Rifqy">M-Rifqy</a></p>

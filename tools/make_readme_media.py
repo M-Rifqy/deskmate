@@ -86,9 +86,9 @@ def make_demo():
 
 
 # ---------------- poses.png ----------------
-POSES = [("idle", 0, "Santai"), ("walk", 1, "Jalan"), ("run", 3, "Lari"), ("sit", 0, "Duduk"),
-         ("look", 2, "Menoleh"), ("sleep", 0, "Tidur"), ("jump", 2, "Lompat"), ("love", 0, "Dielus"),
-         ("happy", 0, "Senang"), ("scratch", 0, "Garuk-garuk"), ("confused", 0, "Bingung"), ("angry", 0, "Kesal")]
+POSES = [("idle", 0, "Chill"), ("walk", 1, "Walk"), ("run", 3, "Run"), ("sit", 0, "Sit"),
+         ("look", 2, "Look around"), ("sleep", 0, "Nap"), ("jump", 2, "Jump"), ("love", 0, "Petted"),
+         ("happy", 0, "Happy"), ("scratch", 0, "Scratch"), ("confused", 0, "Confused"), ("angry", 0, "Grumpy")]
 
 
 def make_poses():
