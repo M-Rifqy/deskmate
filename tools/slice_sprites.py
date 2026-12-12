@@ -1,7 +1,10 @@
 ﻿"""
 Potong assets/spritesheet.webp jadi frame PNG di folder sprites/.
 
-Jalankan:  python tools/slice_sprites.py [--debug]
+Jalankan:  python tools/slice_sprites.py [--debug] [--skin NAMA]
+Tanpa --skin: sheet asli (assets/spritesheet.webp) -> sprites/ragdoll/.
+Dengan --skin oranye: assets/skins/oranye/spritesheet.webp -> sprites/oranye/
+(sheet skin harus ber-layout sama dengan sheet asli).
 Frame disimpan menghadap ke KANAN (sheet aslinya menghadap kiri), rata bawah,
 dalam kanvas berukuran sama supaya tidak "goyang" saat animasi.
 """
@@ -13,8 +16,10 @@ import numpy as np
 from PIL import Image, ImageDraw
 
 ROOT = Path(__file__).resolve().parent.parent
-SHEET = ROOT / "assets" / "spritesheet.webp"
-OUT = ROOT / "sprites"
+SKIN = sys.argv[sys.argv.index("--skin") + 1] if "--skin" in sys.argv else "ragdoll"
+SRC = ROOT / "assets" if SKIN == "ragdoll" else ROOT / "assets" / "skins" / SKIN
+SHEET = SRC / "spritesheet.webp"
+OUT = ROOT / "sprites" / SKIN
 SCALE = 0.75          # ukuran akhir relatif terhadap sheet
 PAD = 4
 
@@ -125,7 +130,7 @@ def main(debug=False):
     maxh = max(bx["box"][3] - bx["box"][1] for lst in anim.values() for bx in lst)
     cw, ch = int(maxw * SCALE) + PAD * 2, int(maxh * SCALE) + PAD * 2
 
-    OUT.mkdir(exist_ok=True)
+    OUT.mkdir(parents=True, exist_ok=True)
     for f in OUT.glob("*.png"):
         f.unlink()
 

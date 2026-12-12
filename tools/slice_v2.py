@@ -1,6 +1,7 @@
-"""
+﻿"""
 Potong sprite sheet tambahan (assets/v2/sheet_*.webp) dan simpan animasi terpilih ke sprites/.
 
+Skin lain: tambahkan --skin NAMA (sheet_b/c/d.webp di assets/skins/NAMA/).
 Jalankan SETELAH tools/slice_sprites.py:
     python tools/slice_sprites.py
     python tools/slice_v2.py [--debug]
@@ -19,8 +20,9 @@ from sheetlib import assign, detect, isolate  # noqa: E402
 from v2_labels import LABELS  # noqa: E402
 
 ROOT = Path(__file__).resolve().parent.parent
-SHEETS = ROOT / "assets" / "v2"
-OUT = ROOT / "sprites"
+SKIN = sys.argv[sys.argv.index("--skin") + 1] if "--skin" in sys.argv else "ragdoll"
+SHEETS = ROOT / "assets" / "v2" if SKIN == "ragdoll" else ROOT / "assets" / "skins" / SKIN
+OUT = ROOT / "sprites" / SKIN
 WALK_HEIGHT = 78      # tinggi kucing berjalan di sprite lama (px)
 PAD = 4
 
@@ -45,6 +47,23 @@ SELECT = {
     "pounce":       ("c", "pounce"),
     "swat":         ("c", "paw_swat"),
     "tailchase":    ("c", "tail_chase"),
+    # Tier 3
+    "climb":        ("c", "climb"),
+    "edge_sit":     ("d", "edge_sit"),
+    "hold_sign":    ("b", "hold_sign"),
+    "celebrate":    ("c", "celebrate"),
+    "drinking":     ("b", "drinking"),
+    "eating":       ("b", "eating"),
+    "yarn_play":    ("b", "yarn_play"),
+    "in_box":       ("b", "in_box"),
+    # properti (gambar tunggal)
+    "prop_food":    ("b", "prop_food_bowl"),
+    "prop_water":   ("b", "prop_water_bowl"),
+    "prop_yarn":    ("b", "prop_yarn"),
+    "prop_box":     ("b", "prop_box"),
+    "prop_pillow":  ("b", "prop_pillow"),
+    "prop_bubble":  ("b", "prop_bubble"),
+    "prop_sign":    ("b", "prop_sign"),
 }
 
 
@@ -82,7 +101,8 @@ def main():
         scale *= SCALE_FIX.get(out_name, 1.0)
         frames = groups.get(label, [])
         for f in OUT.glob(f"{out_name}_*.png"):          # ganti versi lama
-            f.unlink()
+            if f.stem.rpartition("_")[0] == out_name:    # jangan ikut hapus pounce_ready_* saat "pounce"
+                f.unlink()
         for i, fr in enumerate(frames):
             finish(fr, scale).save(OUT / f"{out_name}_{i}.png")
         print(f"{out_name:13s} {len(frames)} frame  (sheet {sheet}, skala {scale:.2f})")

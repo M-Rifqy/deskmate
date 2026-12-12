@@ -1,20 +1,23 @@
-<p align="center">
-  <img src="sprites/icon.png" width="120" alt="Deskmate">
+﻿<p align="center">
+  <img src="sprites/ragdoll/icon.png" width="120" alt="Deskmate">
 </p>
 
 <h1 align="center">Deskmate</h1>
 
 <p align="center">
-  <b>A tiny cat that lives on top of your taskbar.</b><br>
-  She walks, runs, sits, dozes off, and loves a good pet.
+  <b>A tiny cat that lives on your desktop.</b><br>
+  She walks on your taskbar, climbs on your windows, naps when you're away,<br>
+  and reminds you to take a break.
 </p>
 
 <p align="center">
-  <a href="https://github.com/M-Rifqy/deskmate/releases/latest/download/Deskmate-Setup.exe"><b>⬇️ Download for Windows</b></a>
-  &nbsp;·&nbsp;
+  <a href="https://github.com/M-Rifqy/deskmate/releases/latest/download/Deskmate-Setup.exe"><b>â¬‡ï¸ Download for Windows</b></a>
+  &nbsp;Â·&nbsp;
   <a href="#how-to-use">How to use</a>
-  &nbsp;·&nbsp;
+  &nbsp;Â·&nbsp;
   <a href="#faq">FAQ</a>
+  &nbsp;Â·&nbsp;
+  <a href="ROADMAP.md">Roadmap</a>
 </p>
 
 <p align="center">
@@ -32,10 +35,11 @@
 ## What is Deskmate?
 
 Deskmate is a **desktop pet**: a pixel-art Ragdoll cat that lives on your screen.
-She strolls along your taskbar while you work, without getting in the way of your windows.
-Sometimes she runs, sometimes she sits and looks around, and when she gets tired, she lies down for a nap.
+She strolls along your taskbar while you work, hops up onto your windows, plays with your mouse cursor,
+and curls up for a nap when you step away. She can also be a gentle work buddy, with break and water
+reminders and a built-in Pomodoro timer.
 
-Perfect company for work, study, or just making your desktop feel a little more alive. 🐾
+Perfect company for work, study, or just making your desktop feel a little more alive. ðŸ¾
 
 ## Meet the cat
 
@@ -45,23 +49,30 @@ Perfect company for work, study, or just making your desktop feel a little more 
 
 | When | What she does |
 |---|---|
-| 🐾 On her own | Strolls around, runs now and then, sits, looks around, jumps, and turns around when she reaches the edge |
-| 😺 Feeling playful | Chases her own tail, pounces, swats the air, meows, or grooms her paws |
-| 😴 Getting tired | Yawns, lies down, naps with a "zzz", then wakes up with a big stretch |
-| 💕 You click her | She leans into the pet and hearts pop up |
-| 🥰 You keep petting her | She rolls onto her back, then happily kneads ("makes biscuits") |
-| ❓ You click her while she's asleep | She wakes up confused |
-| ❗ You pick her up | She dangles with her legs swinging. Hold her too long and she gets grumpy 💢 |
-| 🪂 You let go | She falls, paws flailing, and lands back on the taskbar |
+| ðŸ¾ On her own | Strolls around, runs now and then, sits, looks around, jumps, and turns around at the edge |
+| ðŸªŸ Near a window | Climbs up its side and walks on top of it. Move the window and she rides along; close it and she drops down |
+| ðŸ–¥ï¸ Two monitors | Walks from one screen to the other |
+| ðŸ˜º Feeling playful | Chases her tail, pounces, swats the air, meows, or grooms her paws |
+| ðŸ–±ï¸ Your cursor comes close | She crouches and pounces at it, or swats at it when it's above her head |
+| ðŸ˜´ Getting tired | Yawns, lies down, naps with a "zzz", then wakes up with a big stretch. Sleepier at night |
+| ðŸ’¤ You leave the computer | After 5 minutes she falls asleep, and wakes up when you come back |
+| ðŸ’• You click her | She leans into the pet and hearts pop up |
+| ðŸ¥° You keep petting her | She rolls onto her back, then happily kneads ("makes biscuits") |
+| â— You pick her up | She dangles with her legs swinging. Hold her too long and she gets grumpy ðŸ’¢ |
+| ðŸª‚ You let go | She falls, paws flailing, and lands on whatever is below: the taskbar or a window |
 
 ## Features
 
-- **Always on top, never in the way**: she stays above your windows, but only takes up the space of her own body.
-- **Interactive**: click to pet her, drag to move her.
-- **Tray icon**: every setting lives in one menu, no hidden tricks to learn.
-- **Adjustable speed**: Slow, Normal, or Fast.
-- **Start with Windows**: turn it on or off anytime.
-- **Lightweight & offline**: no internet needed, no data collected.
+- **Always on top, never in the way**: she only takes up the space of her own body, and hides
+  automatically when you watch a video, play a game, or present fullscreen.
+- **Works with any taskbar**: bottom, top, left, right, or auto-hide, and adjusts when you change resolution or scaling.
+- **Feed & play**: give her food, a ball of yarn, or a cardboard box from the menu and watch her go for it.
+- **Reminders**: optional break and water reminders, holding up a little sign.
+- **Pomodoro timer**: she naps quietly while you focus, and celebrates when it's break time.
+- **Up to 3 cats** at once. They greet each other and sometimes chase one another.
+- **Settings window**: language (English / Bahasa Indonesia), size (Small / Medium / Large), speed, and more.
+- **Lightweight**: uses very little CPU, and almost none while she sleeps.
+- **Private**: works offline and collects no data. Checking for updates only happens when you ask (or turn it on).
 - **Easy to install and remove**: a regular installer, no admin rights required.
 
 ## Install
@@ -70,28 +81,52 @@ Perfect company for work, study, or just making your desktop feel a little more 
 2. Open the file and follow the setup steps.
 3. Done! Your cat will appear on top of the taskbar.
 
+Already have Deskmate? Just run the new installer. It updates in place and keeps your settings.
+
 > [!NOTE]
-> Windows may show **"Windows protected your PC"**. Click **More info → Run anyway**.
-> This appears because Deskmate doesn't have a (paid) code-signing certificate yet, not because it's harmful.
+> Windows may show **"Windows protected your PC"**. Click **More info â†’ Run anyway**.
+> This appears because Deskmate doesn't have a code-signing certificate yet, not because it's harmful.
 > The full source code is open in this repo for anyone to review.
 
 ## How to use
 
 | Action | Result |
 |---|---|
-| **Click** the cat | Pet her 💕 |
+| **Click** the cat | Pet her ðŸ’• |
 | **Click 3 times** quickly | She rolls over for belly rubs |
-| **Click + drag** the cat | Pick her up and move her |
+| **Click + drag** the cat | Pick her up and move her (drop her on a window!) |
 | **Right-click** the cat | Open the menu |
 | **Click** the cat icon in the tray | Show / hide the cat |
 | **Right-click** the tray icon | Open the menu |
 
-**Menu options:**
+**Menu:**
 
-- **Hide / Show**: give the cat a break
-- **Speed**: Slow · Normal · Fast
+- **Hide / Show**
+- **Feed** Â· **Play with yarn** Â· **Bring a box**
+- **Start / Stop Pomodoro**: click the cat during a focus session to see how much time is left
+- **Speed** Â· **Size** Â· **Cats** (1 to 3)
+- **Settings...**: everything else, including reminders and language
 - **Start with Windows**
+- **Check for updates**
 - **Quit**
+
+<details>
+<summary><b>All settings</b></summary>
+
+| Setting | Default |
+|---|---|
+| Language | English (also: Bahasa Indonesia) |
+| Cat, Cats, Size, Speed | Ragdoll, 1, Medium, Normal |
+| Start with Windows | chosen in the installer |
+| Check for updates automatically | off |
+| Hide when an app is fullscreen | on |
+| Nap when I'm away from the computer | on |
+| Play with the mouse cursor | on |
+| Climb on top of windows | on |
+| Sounds | off (needs sound files, see [sounds/](sounds/README.md)) |
+| Break / water reminder | off (set the minutes to turn them on) |
+| Pomodoro focus / break | 25 / 5 minutes |
+</details>
 
 > [!TIP]
 > The tray icon is sometimes hidden behind the **^** arrow in the bottom-right corner.
@@ -102,7 +137,8 @@ Perfect company for work, study, or just making your desktop feel a little more 
 <details>
 <summary><b>Is Deskmate safe?</b></summary>
 
-Yes. Deskmate doesn't use the internet, doesn't collect any data, and doesn't need admin rights.
+Yes. Deskmate doesn't collect any data and doesn't need admin rights. It only goes online when you
+click **Check for updates** (or turn on automatic checks), and then it only asks GitHub for the latest version number.
 The only thing it saves is your settings, in `%APPDATA%\Deskmate\config.json`.
 All of its source code is in this repo.
 </details>
@@ -116,22 +152,22 @@ You can add Deskmate to your antivirus exceptions, or run it straight from the s
 </details>
 
 <details>
+<summary><b>The cat keeps climbing on my windows. Can I turn that off?</b></summary>
+
+Yes: **Settings â†’ Climb on top of windows**. The same goes for playing with the cursor and napping when you're away.
+</details>
+
+<details>
 <summary><b>How do I close Deskmate?</b></summary>
 
-Right-click the cat or the tray icon, then choose **Quit**.
+Right-click the cat or the tray icon, then choose **Quit**. She says goodbye first.
 </details>
 
 <details>
 <summary><b>How do I uninstall it?</b></summary>
 
-Open **Settings → Apps**, find **Deskmate**, and click **Uninstall**.
+Open **Settings â†’ Apps**, find **Deskmate**, and click **Uninstall**.
 The "start with Windows" setting is cleaned up too.
-</details>
-
-<details>
-<summary><b>Why doesn't the cat show up on my second monitor?</b></summary>
-
-For now, Deskmate only walks on the taskbar of your main monitor.
 </details>
 
 <details>
@@ -151,8 +187,23 @@ Requires Python 3.10+.
 
 ```powershell
 pip install -r requirements.txt
-pythonw desktop_pet.py
+pythonw deskmate.py
 ```
+
+To run a development copy next to an installed Deskmate, set `DESKMATE_INSTANCE` to any value first
+(`$env:DESKMATE_INSTANCE="dev"`), and `APPDATA` to a test folder so your real settings stay untouched.
+</details>
+
+<details>
+<summary><b>Tests</b></summary>
+
+```powershell
+python -m unittest discover -s tests -t . -v
+```
+
+The cat's behavior (`deskmate/brain.py`) and her surroundings (`deskmate/world.py`) are plain Python,
+so the tests simulate walking, climbing windows, crossing monitors, dragging, napping, reminders, and more
+without opening any window. GitHub Actions runs them on every push.
 </details>
 
 <details>
@@ -167,12 +218,17 @@ powershell -ExecutionPolicy Bypass -File build.ps1
 Output:
 - `dist\Deskmate\Deskmate.exe`: the app
 - `dist\Deskmate-Setup.exe`: the installer
+
+**Releasing:** bump `VERSION` in `deskmate/__init__.py`, commit, then push a matching tag
+(`git tag v2.0.1` and `git push origin v2.0.1`). GitHub Actions builds the installer and publishes the release,
+and saves a ready-to-submit [winget](https://github.com/microsoft/winget-pkgs) manifest as a build artifact
+(`tools/make_winget.py` makes the same thing locally).
 </details>
 
 <details>
-<summary><b>Replacing or updating the sprites</b></summary>
+<summary><b>Sprites & skins</b></summary>
 
-The cat images in `sprites/` are cut automatically from the sprite sheets in `assets/`.
+The cat images in `sprites/<skin>/` are cut automatically from the sprite sheets in `assets/`.
 Run both scripts, in this order:
 
 ```powershell
@@ -186,21 +242,12 @@ python tools/slice_v2.py
   separates frames that touch, and scales every sheet so the cat is the same size everywhere.
   The `SELECT` table at the top picks which sheet each animation comes from.
 
-Both scripts strip out the text labels and flip the images to face right.
+**Adding a skin** (another cat): put recolored copies of the four sheets in `assets/skins/<name>/`
+(`spritesheet.webp`, `sheet_b.webp`, `sheet_c.webp`, `sheet_d.webp`, same layout as the originals) and run
+both scripts with `--skin <name>`. The new cat shows up in **Settings â†’ Cat** automatically.
 
-Files the app uses:
-
-| File | Purpose |
-|---|---|
-| `idle_*`, `walk_*`, `run_*`, `sit_*`, `look_*` | Everyday movement |
-| `turn_*` | Turning around |
-| `yawn_*`, `lie_*`, `sleep_*`, `stretch_*` | Nap routine (`lie_*` also plays in reverse when waking up) |
-| `groom_*`, `tailchase_*`, `meow_*`, `swat_*`, `pounce_ready_*`, `pounce_*` | Playful idle activities |
-| `petted_*`, `belly_*`, `knead_*` | Petting reactions |
-| `held_*`, `fall_*`, `land_*` | Being picked up, dropped, and landing |
-| `jump_0` … `jump_3` | Jumping on her own: crouch, rise, fall, land |
-| `happy_0`, `scratch_0`, `confused_0`, `angry_0` | Single poses |
-| `icon.png` | Tray & app icon |
+Animations that don't have their own sprite yet fall back to a similar one (see `FALLBACK` in `deskmate/brain.py`):
+`wave_hello` and `wave_bye` use `meow`, `hang` uses `held`, `laptop_focus` and `pillow_sleep` use `sleep`.
 
 After changing the sprites, regenerate the README images with:
 
@@ -213,20 +260,28 @@ python tools/make_readme_media.py
 <summary><b>Project structure</b></summary>
 
 ```
-desktop_pet.py              main app
-sprites/                    cat animation frames (sliced)
-assets/spritesheet.webp     original sprite sheet
-assets/v2/                  extra sprite sheets (more animations, props)
-tools/slice_sprites.py      slicer for the original sheet
-tools/slice_v2.py           slicer for the extra sheets
-tools/sheetlib.py           shared sprite detection helpers
-tools/make_readme_media.py  README image generator
-docs/                       README images
-build.ps1                   builds the exe + installer
-installer.iss               installer script (Inno Setup)
+deskmate.py                 launcher (pythonw deskmate.py)
+deskmate/
+  brain.py                  the cat's behavior (state machine, no UI)
+  world.py                  monitors, taskbar floors and window roofs (no UI)
+  reminders.py              break / water / Pomodoro timers
+  config.py, i18n.py        settings and English / Indonesian text
+  sprites.py, sound.py      loading sprites & skins, optional sounds
+  updates.py                "Check for updates" (GitHub Releases)
+  winapi.py                 Windows calls: monitors, windows, cursor, idle time, autostart
+  ui/app.py                 tray icon, menus, main loop
+  ui/views.py               cat, speech bubble and prop windows
+  ui/settings.py            Settings window
+tests/                      automated tests
+sprites/ragdoll/            cat animation frames (sliced)
+sounds/                     optional .wav files
+assets/                     original sprite sheets
+tools/                      sprite slicers, README images, winget manifest
+.github/workflows/          tests + automatic releases
+build.ps1, installer.iss    exe + installer
 ```
 </details>
 
 ---
 
-<p align="center">Made with 🤍 by <a href="https://github.com/M-Rifqy">M-Rifqy</a></p>
+<p align="center">Made with ðŸ¤ by <a href="https://github.com/M-Rifqy">M-Rifqy</a></p>
