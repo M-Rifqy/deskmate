@@ -61,6 +61,8 @@ SELECT = {
     "wave_hello":   ("e", "wave_hello"),
     "wave_bye":     ("e", "wave_bye"),
     "hang":         ("e", "hang"),
+    "laptop_focus": ("f", "laptop_focus"),
+    "pillow_sleep": ("f", "pillow_sleep"),
     # properti (gambar tunggal)
     "prop_food":    ("b", "prop_food_bowl"),
     "prop_water":   ("b", "prop_water_bowl"),
@@ -76,11 +78,18 @@ SELECT = {
 SCALE_FIX = {"groom": 0.8}
 
 # sheet tanpa animasi jalan: skala disamakan dengan sprite yang sudah ada (label, sprite acuan)
-REF = {"e": ("wave_hello", "meow")}
+# (nama sheet saja = pakai skala sheet itu; dibuat oleh generator yang sama)
+REF = {"e": ("wave_hello", "meow"), "f": "e"}
+
+# sheet yang labelnya di atas baris (tidak terdeteksi sebagai label): dikelompokkan per baris
+BY_ROW = {"f"}
 
 # animasi 6 frame: buang garis gerak kecil, lalu ratakan posisi antar-frame supaya kucing tidak goyang.
 # tail = ekor & kaki tetap di tempat (rata kanan-bawah di sheet); head = digantung dari atas kepala
-ALIGN = {"wave_hello": "tail", "wave_bye": "tail", "hang": "head"}
+# left = rata kiri-bawah (laptop / bantal diam); "pillow_sleep" menyimpan huruf z, jadi tidak dibersihkan
+ALIGN = {"wave_hello": "tail", "wave_bye": "tail", "hang": "head", "laptop_focus": "left",
+         "pillow_sleep": "left"}
+KEEP_MARKS = {"pillow_sleep"}
 
 
 def clean(img):
@@ -98,9 +107,27 @@ def clean(img):
     return Image.fromarray(a, "RGBA").crop(Image.fromarray(a, "RGBA").getbbox())
 
 
+def unflip_marks(img):
+    """Cerminkan dulu bagian kecil (huruf z) di tempatnya, supaya tetap terbaca setelah sprite dibalik."""
+    a = np.array(img)
+    comps = components(a[..., 3] > 40)
+    if not comps:
+        return img
+    big = max(len(ys) for ys, xs in comps)
+    for ys, xs in comps:
+        if len(ys) < big * 0.05:
+            ys, xs = np.array(ys), np.array(xs)
+            y0, y1, x0, x1 = ys.min(), ys.max() + 1, xs.min(), xs.max() + 1
+            a[y0:y1, x0:x1] = a[y0:y1, x0:x1][:, ::-1].copy()
+    return Image.fromarray(a, "RGBA")
+
+
 def align(frames, mode):
     """Taruh semua frame di kanvas sama besar dengan titik acuan yang sama."""
-    if mode == "tail":
+    if mode == "left":
+        w = max(f.width for f in frames); h = max(f.height for f in frames)
+        spots = [(0, h - f.height) for f in frames]
+    elif mode == "tail":
         w = max(f.width for f in frames); h = max(f.height for f in frames)
         spots = [(w - f.width, h - f.height) for f in frames]
     else:
@@ -119,14 +146,41 @@ def align(frames, mode):
     return out
 
 
+def rows_of(objs, min_h=80):
+    """Kelompokkan objek per baris (atas ke bawah); objek pendek = label, dilewati."""
+    rows = []
+    for o in sorted((o for o in objs if o["box"][3] - o["box"][1] >= min_h), key=lambda o: o["box"][3]):
+        if rows and abs(o["box"][3] - rows[-1][-1]["box"][3]) < 40:
+            rows[-1].append(o)
+        else:
+            rows.append([o])
+    return [sorted(r, key=lambda o: o["box"][0]) for r in rows]
+
+
 def load_sheet(name):
     a, pills, objs = detect(SHEETS / f"sheet_{name}.webp")
-    pills = sorted(pills, key=lambda p: (p["box"][1] // 20, p["box"][0]))
-    assign(pills, objs)
     groups = {}
-    for p, label in zip(pills, LABELS[name]):
-        if label:
-            groups[label] = [isolate(a, o) for o in p["frames"]]
+    if name in BY_ROW:
+        work = a.copy()
+        for o in objs:                                  # hapus label (objek pendek)
+            x0, y0, x1, y1 = o["box"]
+            if y1 - y0 < 80:
+                work[y0:y1 + 1, x0:x1 + 1, 3] = 0
+        for row, label in zip(rows_of(objs), LABELS[name]):
+            frames = []
+            for o in row:                               # ambil seluruh kolom frame + 90 px ke atas (huruf z)
+                x0, y0, x1, y1 = o["box"]
+                img = Image.fromarray(work[max(0, y0 - 90):y1 + 1, x0:x1 + 1], "RGBA")
+                frames.append(img.crop(img.getbbox()))
+            groups[label] = frames
+    else:
+        pills = sorted(pills, key=lambda p: (p["box"][1] // 20, p["box"][0]))
+        assign(pills, objs)
+        for p, label in zip(pills, LABELS[name]):
+            if label:
+                groups[label] = [isolate(a, o) for o in p["frames"]]
+    if isinstance(REF.get(name), str):
+        return groups, load_sheet(REF[name])[1]
     if name in REF:
         label, sprite = REF[name]
         target = Image.open(OUT / f"{sprite}_0.png").height - PAD
@@ -159,7 +213,8 @@ def main():
         scale *= SCALE_FIX.get(out_name, 1.0)
         frames = groups.get(label, [])
         if out_name in ALIGN and frames:
-            frames = align([clean(f) for f in frames], ALIGN[out_name])
+            frames = align([unflip_marks(f) if out_name in KEEP_MARKS else clean(f) for f in frames],
+                           ALIGN[out_name])
         for f in OUT.glob(f"{out_name}_*.png"):          # ganti versi lama
             if f.stem.rpartition("_")[0] == out_name:    # jangan ikut hapus pounce_ready_* saat "pounce"
                 f.unlink()
