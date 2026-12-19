@@ -4,3 +4,6 @@ build/
 dist/
 *.spec
 packaging/winget/manifests/
+
+# hasil render video promo
+promo/
