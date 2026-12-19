@@ -124,7 +124,7 @@ Already have Deskmate? Just run the new installer. It updates in place and keeps
 | Nap when I'm away from the computer | on |
 | Play with the mouse cursor | on |
 | Climb on top of windows | on |
-| Sounds | off (needs sound files, see [sounds/](sounds/README.md)) |
+| Sounds | off (meow, purr and pop are included, turn them on in Settings) |
 | Break / water reminder | off (set the minutes to turn them on) |
 | Pomodoro focus / break | 25 / 5 minutes |
 </details>

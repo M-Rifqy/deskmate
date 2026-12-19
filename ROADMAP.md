@@ -36,12 +36,12 @@ What's done, and what's next for Deskmate. Ideas and requests are welcome in the
 - Feed, play with yarn, cardboard box
 - Skin system (more cats can be added from sprite sheets)
 - Up to 3 cats that greet and chase each other
+- Bundled meow, purr and pop sounds
 
 ## 🔜 Next
 
 - **Code signing** (SignPath Foundation), so Windows stops showing the SmartScreen warning
 - **winget**: `winget install Deskmate`
-- **Sounds**: bundled meow, purr and pop sounds
 - **New animations**: waving hello and goodbye, hanging from a window edge, working on a laptop
   during Pomodoro, sleeping on a pillow (they use similar poses until then)
 - **More cats**: orange tabby, tuxedo, gray, calico skins
