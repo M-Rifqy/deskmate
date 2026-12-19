@@ -51,8 +51,8 @@ ANIMS = {
     "eat":          ("eating", 10, "loop"),
     "yarn":         ("yarn_play", 7, "loop"),
     "box":          ("in_box", 18, "loop"),
-    "hello":        ("wave_hello", 10, "loop"),
-    "bye":          ("wave_bye", 10, "loop"),
+    "hello":        ("wave_hello", 9, "loop"),
+    "bye":          ("wave_bye", 7, "once"),
     "hang":         ("hang", 8, "loop"),
     "focus":        ("laptop_focus", 12, "loop"),
 }
@@ -121,6 +121,8 @@ class Cat:
         self.pending = None                      # perintah yang menunggu kucing siap
         self.edge_plan = None
         self.climb_key = None
+        self.hang_key = None                     # atap jendela tempat bergelantung
+        self.hang_dx = 0.0
         self.pounce_to = None
         self.cd_cursor = self.cd_climb = 0
         self.events = []
@@ -339,7 +341,7 @@ class Cat:
         self.cancel_task()
         self.dragging = True
         self.vx = self.vy = 0
-        self.after_turn = self.climb_key = self.edge_plan = None
+        self.after_turn = self.climb_key = self.edge_plan = self.hang_key = None
         self.support = None
         self.drag_started = now
         self.set_state("held", 0)
@@ -374,6 +376,9 @@ class Cat:
             return
         if self.state == "climb":
             self._climb(world)
+            return
+        if self.state == "hang":
+            self._hang(world)
             return
         if self.state == "air":
             self._air(world)
@@ -555,10 +560,12 @@ class Cat:
             else:
                 self._arrive()                   # tidak bisa lebih dekat, lakukan di sini
         elif s.kind == "window":
-            plan = self.edge_plan or self.rng.choices(["turn", "sit", "hop"], [45, 30, 25])[0]
+            plan = self.edge_plan or self.rng.choices(["turn", "sit", "hop", "hang"], [40, 27, 20, 13])[0]
             self.edge_plan = None
             if plan == "hop":
                 self._leap_down()
+            elif plan == "hang":
+                self._start_hang(s)
             elif plan == "sit":
                 self.start("edge_sit")
             else:
@@ -616,6 +623,24 @@ class Cat:
             self.support = r
             self.climb_key = None
             self.start("land")
+
+    def _start_hang(self, roof):
+        """Turun dari tepi atap dan bergelantung dengan kaki depan."""
+        edge = roof.right if self.dir > 0 else roof.left
+        self.hang_key = roof.key
+        self.hang_dx = edge + self.dir * self.w * 0.08 - roof.rect[0]
+        self.support = None
+        self.set_state("hang", self.rng.randint(90, 180))
+        self._hang(self.world)
+
+    def _hang(self, world):
+        r = world.roof(self.hang_key) if world is not None else None
+        if r is None or self.t >= self.duration:      # jendela hilang / sudah capek: lepas
+            self.hang_key = None
+            self._fall()
+            return
+        self.set_center(r.rect[0] + self.hang_dx)
+        self.set_feet(r.y + self.h * 0.85)
 
     # ---------- gambar ----------
     def frame(self):

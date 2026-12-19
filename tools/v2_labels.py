@@ -8,6 +8,7 @@ LABELS = {
     "c": ["walk", "belly", "kneading", "turn", "meow", "held", "pounce_ready", "pounce", "falling",
           "paw_swat", "landing", "tail_chase", "sleeping", "climb", "petted", "edge_sit", "hold_sign",
           "yawn", "celebrate", "stretch", "drinking", "grooming", "eating", None, "yarn_play", "in_box"],
+    "e": ["wave_hello", "wave_bye", "hang"],
     "d": ["walk", "falling", "landing", "turn", "sleeping", "held", "petted", "yawn", "belly",
           "stretch", "kneading", "grooming", "meow", "pounce_ready", "climb", "pounce", "edge_sit",
           "paw_swat", "hold_sign", "tail_chase", "celebrate"],

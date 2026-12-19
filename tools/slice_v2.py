@@ -13,10 +13,11 @@ import statistics
 import sys
 from pathlib import Path
 
+import numpy as np
 from PIL import Image
 
 sys.path.insert(0, str(Path(__file__).resolve().parent))
-from sheetlib import assign, detect, isolate  # noqa: E402
+from sheetlib import assign, components, detect, isolate  # noqa: E402
 from v2_labels import LABELS  # noqa: E402
 
 ROOT = Path(__file__).resolve().parent.parent
@@ -56,6 +57,10 @@ SELECT = {
     "eating":       ("b", "eating"),
     "yarn_play":    ("b", "yarn_play"),
     "in_box":       ("b", "in_box"),
+    # Sheet 5 (6 frame per animasi)
+    "wave_hello":   ("e", "wave_hello"),
+    "wave_bye":     ("e", "wave_bye"),
+    "hang":         ("e", "hang"),
     # properti (gambar tunggal)
     "prop_food":    ("b", "prop_food_bowl"),
     "prop_water":   ("b", "prop_water_bowl"),
@@ -70,6 +75,49 @@ SELECT = {
 # koreksi skala per animasi (pose tegak di sheet b terlihat lebih besar dari kucing lain)
 SCALE_FIX = {"groom": 0.8}
 
+# sheet tanpa animasi jalan: skala disamakan dengan sprite yang sudah ada (label, sprite acuan)
+REF = {"e": ("wave_hello", "meow")}
+
+# animasi 6 frame: buang garis gerak kecil, lalu ratakan posisi antar-frame supaya kucing tidak goyang.
+# tail = ekor & kaki tetap di tempat (rata kanan-bawah di sheet); head = digantung dari atas kepala
+ALIGN = {"wave_hello": "tail", "wave_bye": "tail", "hang": "head"}
+
+
+def clean(img):
+    """Hanya simpan bagian besar (kucing), buang tanda gerak di sekitarnya."""
+    a = np.array(img)
+    comps = components(a[..., 3] > 40)
+    if not comps:
+        return img
+    big = max(len(ys) for ys, xs in comps)
+    keep = np.zeros(a.shape[:2], dtype=bool)
+    for ys, xs in comps:
+        if len(ys) >= big * 0.05:
+            keep[ys, xs] = True
+    a[~keep] = 0
+    return Image.fromarray(a, "RGBA").crop(Image.fromarray(a, "RGBA").getbbox())
+
+
+def align(frames, mode):
+    """Taruh semua frame di kanvas sama besar dengan titik acuan yang sama."""
+    if mode == "tail":
+        w = max(f.width for f in frames); h = max(f.height for f in frames)
+        spots = [(w - f.width, h - f.height) for f in frames]
+    else:
+        cx = []
+        for f in frames:
+            top = np.array(f)[: max(1, f.height * 3 // 10), :, 3] > 40
+            cx.append(int(np.nonzero(top)[1].mean()))
+        ref = max(cx)
+        w = max(ref - c + f.width for c, f in zip(cx, frames)); h = max(f.height for f in frames)
+        spots = [(ref - c, 0) for c in cx]
+    out = []
+    for f, xy in zip(frames, spots):
+        canvas = Image.new("RGBA", (w, h), (0, 0, 0, 0))
+        canvas.alpha_composite(f, xy)
+        out.append(canvas)
+    return out
+
 
 def load_sheet(name):
     a, pills, objs = detect(SHEETS / f"sheet_{name}.webp")
@@ -79,6 +127,10 @@ def load_sheet(name):
     for p, label in zip(pills, LABELS[name]):
         if label:
             groups[label] = [isolate(a, o) for o in p["frames"]]
+    if name in REF:
+        label, sprite = REF[name]
+        target = Image.open(OUT / f"{sprite}_0.png").height - PAD
+        return groups, target / statistics.median(f.height for f in groups[label])
     walk_h = statistics.median(f.height for f in groups["walk"])
     return groups, WALK_HEIGHT / walk_h
 
@@ -96,10 +148,18 @@ def main():
     sheets = {}
     for out_name, (sheet, label) in SELECT.items():
         if sheet not in sheets:
-            sheets[sheet] = load_sheet(sheet)
+            if not (SHEETS / f"sheet_{sheet}.webp").exists():
+                sheets[sheet] = None
+                print(f"(sheet_{sheet}.webp tidak ada, {out_name} dilewati)")
+            else:
+                sheets[sheet] = load_sheet(sheet)
+        if sheets[sheet] is None:
+            continue
         groups, scale = sheets[sheet]
         scale *= SCALE_FIX.get(out_name, 1.0)
         frames = groups.get(label, [])
+        if out_name in ALIGN and frames:
+            frames = align([clean(f) for f in frames], ALIGN[out_name])
         for f in OUT.glob(f"{out_name}_*.png"):          # ganti versi lama
             if f.stem.rpartition("_")[0] == out_name:    # jangan ikut hapus pounce_ready_* saat "pounce"
                 f.unlink()

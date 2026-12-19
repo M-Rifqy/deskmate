@@ -138,6 +138,21 @@ class BrainTests(unittest.TestCase):
         cat.start("walk")
         self.assertTrue(run(cat, self.world, 400, lambda c: c.state == "land" and c.feet == FLOOR))
 
+    def test_hangs_from_roof_edge(self):
+        cat = self.put_on_roof((300, 500, 1100, 900), 1000)
+        cat.edge_plan = "hang"
+        cat.dir = 1
+        cat.start("walk")
+        self.assertTrue(run(cat, self.world, 400, lambda c: c.state == "hang"))
+        self.assertGreater(cat.center, 1100)                       # di luar sisi kanan jendela
+        self.assertLess(cat.y, 500)                                # kepala di atas tepi atap
+        self.assertGreater(cat.feet, 500)                          # badan menjuntai ke bawah
+        x0 = cat.x                                                 # jendela digeser: ikut terbawa
+        self.world.update(windows=[(7, (340, 450, 1140, 850))])
+        cat.update(self.world)
+        self.assertAlmostEqual(cat.x, x0 + 40)
+        self.assertTrue(run(cat, self.world, 600, lambda c: c.state == "land" and c.feet == FLOOR))
+
     def test_crosses_to_second_monitor(self):
         mon2 = ((1920, 0, 3840, 1200), (1920, 0, 3840, 1160))        # lantai monitor kanan lebih rendah
         world = World(monitors=[MON, mon2])
