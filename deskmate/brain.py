@@ -15,7 +15,7 @@ FOOT_PAD = 3
 RUN_FACTOR = 3
 AFK_SECONDS = 300            # tidur kalau ditinggal 5 menit
 HOLD_ANGRY = 3.0             # detik diangkat sebelum kesal
-CLIMB_MAX_GAP = 220          # jarak maks lantai -> bawah jendela yang masih bisa dilompati (px, Medium)
+CLIMB_MAX_GAP = 420          # jarak maks lantai -> bawah jendela yang masih bisa dilompati (px, Medium)
 
 # state -> (nama sprite, tick per frame, mode putar: loop | once | reverse)
 ANIMS = {
@@ -63,7 +63,7 @@ FALLBACK = {"held_angry": "held", "wave_hello": "meow", "wave_bye": "meow", "han
 # aktivitas acak: (state, bobot)
 CHOICES = [("walk", 28), ("run", 5), ("idle", 12), ("sit", 12), ("look", 6), ("nap", 7),
            ("hop", 3), ("groom", 6), ("tailchase", 3), ("meow", 4), ("swat", 3), ("stalk", 4),
-           ("happy", 2), ("scratch", 2), ("confused", 1)]
+           ("happy", 2), ("scratch", 2), ("confused", 1), ("visit", 8)]
 ROOF_CHOICES = [("walk", 25), ("idle", 12), ("sit", 14), ("look", 8), ("nap", 8), ("groom", 8),
                 ("meow", 3), ("hop_down", 6), ("happy", 2)]
 # lama aktivitas (tick) untuk animasi berulang
@@ -126,6 +126,7 @@ class Cat:
         self.climb_key = None
         self.hang_key = None                     # atap jendela tempat bergelantung
         self.hang_dx = 0.0
+        self.climb_goal = None                   # jendela yang sengaja didatangi untuk dipanjat
         self.following = False                   # sedang berjalan ke kursor (mode ikuti kursor)
         self.follow_offset = 0.0                 # jarak dari kursor (beberapa kucing tidak bertumpuk)
         self.pounce_to = None
@@ -179,7 +180,7 @@ class Cat:
         state = {"nap": "yawn", "stalk": "pounce_ready"}.get(state, state)
         if state == "hop":
             self.set_state("hop", 8)
-        elif state in GROUND_MOVES and self.target is not None:
+        elif state in GROUND_MOVES and (self.target is not None or self.climb_goal is not None):
             self.set_state(state, -1)            # jalan sampai tujuan
         elif state in DURATIONS:
             self.set_state(state, self.rng.randint(*DURATIONS[state]))
@@ -211,11 +212,23 @@ class Cat:
 
     def pick_next(self):
         self.pounce_to = None
+        self.climb_goal = None
         if self.target is not None:              # masih ada tujuan (mis. setelah mendarat)
             self._go(*self.target)
             return
         choices = ROOF_CHOICES if self.on_roof else CHOICES
         state = self.rng.choices([c for c, _ in choices], weights=self.weights(choices))[0]
+        if state == "visit":                     # sengaja mendatangi jendela untuk dipanjat
+            goal = self._climb_target(self.world)
+            if goal is None:
+                state = "walk"
+            else:
+                self.climb_goal, want = goal
+                if want != self.dir:
+                    self.turn_then("walk")
+                else:
+                    self.start("walk")
+                return
         if state == "hop_down":                  # jalan ke tepi atap, lalu lompat turun
             self.edge_plan = "hop"
             s = self.support
@@ -346,7 +359,7 @@ class Cat:
         self.cancel_task()
         self.dragging = True
         self.vx = self.vy = 0
-        self.after_turn = self.climb_key = self.edge_plan = self.hang_key = None
+        self.after_turn = self.climb_key = self.edge_plan = self.hang_key = self.climb_goal = None
         self.support = None
         self.drag_started = now
         self.set_state("held", 0)
@@ -616,25 +629,60 @@ class Cat:
             self.turn_then(st)                   # sampai pinggir layar: balik badan
         return True
 
+    def _climbable(self, r, side):
+        """Sisi jendela (x) yang bisa dipanjat dari lantai ini, dari kiri (side=1) / kanan (-1)."""
+        s, k = self.support, self.scale
+        if s is None or s.kind != "floor":
+            return None
+        l, t, rr, b = r.rect
+        edge = l if side > 0 else rr
+        corner = abs(r.left - l) < 2 if side > 0 else abs(r.right - rr) < 2
+        if not corner or not s.left + self.w * 0.5 < edge < s.right - self.w * 0.5:
+            return None
+        if self.feet - b > CLIMB_MAX_GAP * k or t > self.feet - 90 * k:
+            return None
+        return edge
+
+    def _climb_target(self, world):
+        """(kunci jendela, arah) jendela terdekat yang sisinya bisa didatangi, atau None."""
+        if world is None or not self.opts.climb or self.support is None or self.support.kind != "floor":
+            return None
+        best = None
+        for r in world.roofs:
+            for side in (1, -1):
+                edge = self._climbable(r, side)
+                if edge is None:
+                    continue
+                d = edge - self.center
+                if d * side <= self.w * 0.4:          # harus mendekat dari luar jendela
+                    continue
+                if best is None or abs(d) < best[0]:
+                    best = (abs(d), r.key, side)
+        return None if best is None else (best[1], best[2])
+
     def _try_climb(self, world, step):
-        """Sampai di sisi jendela: kadang-kadang memanjat ke atapnya."""
-        if (not self.opts.climb or self.cd_climb or self.following or self.support is None
-                or self.support.kind != "floor"):
+        """Sampai di sisi jendela: kadang-kadang (atau memang sengaja) memanjat ke atapnya."""
+        goal = self.climb_goal
+        if goal is not None and world.roof(goal) is None:     # jendela tujuan hilang
+            self.climb_goal = None
+            self.duration = self.t + self.rng.randint(*DURATIONS["walk"])
+            goal = None
+        if (not self.opts.climb or (self.cd_climb and goal is None) or self.following
+                or self.support is None or self.support.kind != "floor"):
             return False
-        k = self.scale
         front = self.center + self.dir * self.w * 0.3
         for r in world.roofs:
+            if goal is not None and r.key != goal:
+                continue
+            edge = self._climbable(r, self.dir)
+            if edge is None or not 0 <= (edge - front) * self.dir <= step + 1:
+                continue
             l, t, rr, b = r.rect
-            edge = l if self.dir > 0 else rr
-            corner = abs(r.left - l) < 2 if self.dir > 0 else abs(r.right - rr) < 2
-            if not corner or not 0 <= (edge - front) * self.dir <= step + 1:
-                continue
             gap = self.feet - b
-            if gap > CLIMB_MAX_GAP * k or t > self.feet - 90 * k:
-                continue
             self.cd_climb = 12 * FPS
-            if self.rng.random() >= 0.6:
+            if goal is None and self.rng.random() >= 0.6:
                 return False
+            self.climb_goal = None
             self.climb_key = r.key
             self.set_center(edge - self.dir * self.w * 0.22)
             if gap > 30:                         # lompat dulu ke sisi jendela

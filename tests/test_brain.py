@@ -174,6 +174,7 @@ class BrainTests(unittest.TestCase):
         x = cat.center                                             # dekat: tidak jalan-jalan sendiri
         run(cat, self.world, 900)
         self.assertLess(abs(cat.center - x), 1)
+        cat.set_state("sit", 10_000)                               # sedang santai (bukan stretch / tidur)
         self.world.cursor = (1350, 900)                            # sedikit ke kiri: jalan pelan
         cat.update(self.world)
         self.assertEqual((cat.state, cat.dir), ("walk", -1))
@@ -221,6 +222,36 @@ class BrainTests(unittest.TestCase):
         self.assertTrue(run(cat, self.world, 300, lambda c: c.state == "climb"))
         self.assertTrue(run(cat, self.world, 400, lambda c: c.on_roof))
         self.assertEqual(cat.feet, 600)
+
+    def test_visits_window_on_purpose(self):
+        self.world.update(windows=[(9, (300, 600, 800, 1000))])   # jendela di kiri, kucing menghadap kanan
+        cat = make_cat(self.world, cx=1400, rng=FixedRng(0.99), opts=Opts(chase=False, climb=True))
+        cat.dir = 1
+        cat.rng.choices = lambda pop, weights=None, k=1: ["visit"]
+        cat.pick_next()
+        self.assertEqual(cat.climb_goal, 9)
+        self.assertEqual(cat.state, "turn")                       # balik badan, lalu jalan ke sana
+        self.assertTrue(run(cat, self.world, 900, lambda c: c.state == "climb"))
+        self.assertTrue(run(cat, self.world, 600, lambda c: c.on_roof))
+        self.assertEqual(cat.feet, 600)                            # random() 0.99: tetap naik karena disengaja
+
+    def test_visit_without_window_just_walks(self):
+        cat = make_cat(self.world, cx=1000, opts=Opts(chase=False, climb=True))
+        cat.rng.choices = lambda pop, weights=None, k=1: ["visit"]
+        cat.pick_next()
+        self.assertIsNone(cat.climb_goal)
+        self.assertIn(cat.state, ("walk", "turn"))
+
+    def test_jumps_up_to_higher_window(self):
+        self.world.update(windows=[(9, (900, 300, 1500, 700))])   # bawah jendela 340 px di atas lantai
+        cat = make_cat(self.world, cx=700, rng=FixedRng(0.0), opts=Opts(chase=False, climb=True))
+        cat.dir = 1
+        cat.start("walk")
+        cat.duration = 10_000
+        self.assertTrue(run(cat, self.world, 300, lambda c: c.state == "air"))
+        self.assertTrue(run(cat, self.world, 300, lambda c: c.state == "climb"))
+        self.assertTrue(run(cat, self.world, 600, lambda c: c.on_roof))
+        self.assertEqual(cat.feet, 300)
 
     def test_no_climb_when_disabled(self):
         self.world.update(windows=[(9, (900, 600, 1500, 1000))])

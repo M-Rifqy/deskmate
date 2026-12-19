@@ -51,7 +51,7 @@ Perfect company for work, study, or just making your desktop feel a little more 
 | When | What she does |
 |---|---|
 | 🐾 On her own | Strolls around, runs now and then, sits, looks around, jumps, and turns around at the edge |
-| 🪟 Near a window | Climbs up its side and walks on top of it. Move the window and she rides along; close it and she drops down |
+| 🪟 A window that isn't maximized | Now and then she walks over, jumps up its side and climbs on top. Move the window and she rides along; close it and she drops down |
 | 🖥️ Two monitors | Walks from one screen to the other |
 | 😺 Feeling playful | Chases her tail, pounces, swats the air, meows, or grooms her paws |
 | 🖱️ Your cursor comes close | She crouches and pounces at it, or swats at it when it's above her head |
