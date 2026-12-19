@@ -2,7 +2,7 @@
 #define AppName "Deskmate"
 ; Versi diambil dari deskmate/__init__.py oleh build.ps1 (/DAppVersion=...)
 #ifndef AppVersion
-  #define AppVersion "2.1.0"
+  #define AppVersion "2.2.0"
 #endif
 #define AppExe "Deskmate.exe"
 
