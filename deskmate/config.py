@@ -16,6 +16,7 @@ DEFAULTS = {
     "cats": 1,
     "sound": False,
     "chase_cursor": True,
+    "follow_cursor": False,
     "climb_windows": True,
     "hide_fullscreen": True,
     "afk_sleep": True,

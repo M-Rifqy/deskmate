@@ -55,6 +55,7 @@ Perfect company for work, study, or just making your desktop feel a little more 
 | 🖥️ Two monitors | Walks from one screen to the other |
 | 😺 Feeling playful | Chases her tail, pounces, swats the air, meows, or grooms her paws |
 | 🖱️ Your cursor comes close | She crouches and pounces at it, or swats at it when it's above her head |
+| 🐾 **Follow my cursor** is on | She runs after your cursor along the taskbar (or a window) and sits under it |
 | 😴 Getting tired | Yawns, lies down, naps with a "zzz", then wakes up with a big stretch. Sleepier at night |
 | 💤 You leave the computer | After 5 minutes she falls asleep, and wakes up when you come back |
 | 💕 You click her | She leans into the pet and hearts pop up |
@@ -105,6 +106,7 @@ Already have Deskmate? Just run the new installer. It updates in place and keeps
 - **Hide / Show**
 - **Feed** · **Play with yarn** · **Bring a box**
 - **Start / Stop Pomodoro**: click the cat during a focus session to see how much time is left
+- **Follow my cursor**: she follows your mouse around (off by default)
 - **Speed** · **Size** · **Cats** (1 to 3)
 - **Settings...**: everything else, including reminders and language
 - **Start with Windows**
@@ -123,6 +125,7 @@ Already have Deskmate? Just run the new installer. It updates in place and keeps
 | Hide when an app is fullscreen | on |
 | Nap when I'm away from the computer | on |
 | Play with the mouse cursor | on |
+| Follow my cursor | off |
 | Climb on top of windows | on |
 | Sounds | off (meow, purr and pop are included, turn them on in Settings) |
 | Break / water reminder | off (set the minutes to turn them on) |

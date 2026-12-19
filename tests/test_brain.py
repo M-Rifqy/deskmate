@@ -161,6 +161,37 @@ class BrainTests(unittest.TestCase):
         self.assertAlmostEqual(cat.x, x0 + 40)
         self.assertTrue(run(cat, self.world, 600, lambda c: c.state == "land" and c.feet == FLOOR))
 
+    def test_follows_cursor_and_waits(self):
+        cat = make_cat(self.world, cx=600, opts=Opts(chase=False, follow=True))
+        cat.set_state("sit", 10_000)
+        self.world.cursor = (1500, 300)                            # jauh: lari ke sana
+        cat.update(self.world)
+        self.assertTrue(cat.following)
+        self.assertEqual((cat.state, cat.dir), ("run", 1))
+        self.assertTrue(run(cat, self.world, 600, lambda c: not c.following))
+        self.assertEqual(cat.state, "sit")
+        self.assertLess(abs(cat.center - 1500), 30)
+        x = cat.center                                             # dekat: tidak jalan-jalan sendiri
+        run(cat, self.world, 900)
+        self.assertLess(abs(cat.center - x), 1)
+        self.world.cursor = (1350, 900)                            # sedikit ke kiri: jalan pelan
+        cat.update(self.world)
+        self.assertEqual((cat.state, cat.dir), ("walk", -1))
+
+    def test_follow_stops_at_screen_edge(self):
+        cat = make_cat(self.world, cx=600, opts=Opts(chase=False, follow=True))
+        self.world.cursor = (5000, 300)                            # di luar layar
+        self.assertTrue(run(cat, self.world, 900, lambda c: c.following))
+        self.assertTrue(run(cat, self.world, 900, lambda c: not c.following))
+        self.assertEqual(cat.state, "sit")
+        self.assertLess(cat.center, 1920)
+
+    def test_follow_off_ignores_cursor(self):
+        cat = make_cat(self.world, cx=600, opts=Opts(chase=False, follow=False))
+        self.world.cursor = (1500, 300)
+        run(cat, self.world, 300)
+        self.assertFalse(cat.following)
+
     def test_crosses_to_second_monitor(self):
         mon2 = ((1920, 0, 3840, 1200), (1920, 0, 3840, 1160))        # lantai monitor kanan lebih rendah
         world = World(monitors=[MON, mon2])

@@ -94,6 +94,7 @@ class App:
     def sync_opts(self):
         self.opts.speed = SPEEDS[self.cfg["speed"]]
         self.opts.chase = self.cfg["chase_cursor"]
+        self.opts.follow = self.cfg["follow_cursor"]
         self.opts.climb = self.cfg["climb_windows"]
         self.opts.afk = self.cfg["afk_sleep"]
 
@@ -118,6 +119,7 @@ class App:
         for i in range(self.cfg["cats"]):
             pos = old[i] if i < len(old) else None
             cv = CatView(self, self.sprite_set(order[i % len(order)]), pos, primary=(i == 0))
+            cv.brain.follow_offset = (0, -95, 95)[i % 3]          # ikuti kursor berdampingan
             if not self.shown:
                 cv.top.withdraw()
             self.cats.append(cv)
@@ -205,7 +207,7 @@ class App:
             self.world.update(windows=wins)
 
     def track_cursor(self, now):
-        if not self.cfg["chase_cursor"]:
+        if not (self.cfg["chase_cursor"] or self.cfg["follow_cursor"]):
             self.world.cursor, self.world.cursor_moving = None, False
             return
         pos = winapi.cursor_pos()
@@ -395,6 +397,8 @@ class App:
             Item(lambda: T("box"), self.box),
             Item(lambda: T("pomodoro_stop") if self.reminders.pomodoro else T("pomodoro_start"),
                  self.toggle_pomodoro),
+            Item(lambda: T("follow"), lambda: self.set_option("follow_cursor", not c["follow_cursor"]),
+                 checked=lambda: c["follow_cursor"]),
             SEP,
             Item(lambda: T("speed"), sub=radio("speed", SPEEDS, lambda v: T("speed_" + v))),
             Item(lambda: T("size"), sub=radio("size", SIZES, lambda v: T("size_" + v))),

@@ -79,6 +79,8 @@ TASKS = {"eat", "drink", "yarn", "box", "sign", "focus", "celebrate", "hello", "
 FREE = {"idle", "walk", "run", "sit", "look", "groom", "meow", "swat", "tailchase", "turn",
         "petted", "land", "stretch", "edge_sit"} | REACTIONS - {"angry"}
 CURSOR_OK = {"idle", "walk", "run", "sit", "look", "groom"}
+# mode ikuti kursor: mulai mengejar hanya dari aktivitas santai (tidak memotong reaksi / tugas / tidur)
+FOLLOW_START = {"idle", "walk", "run", "sit", "look", "groom", "meow", "tailchase", "edge_sit"}
 
 
 def resolve(name, available):
@@ -93,8 +95,9 @@ def resolve(name, available):
 class Opts:
     """Pengaturan yang memengaruhi tingkah laku (diisi app dari config)."""
 
-    def __init__(self, speed=2, chase=True, climb=True, afk=True):
+    def __init__(self, speed=2, chase=True, climb=True, afk=True, follow=False):
         self.speed, self.chase, self.climb, self.afk = speed, chase, climb, afk
+        self.follow = follow
 
 
 class Cat:
@@ -123,6 +126,8 @@ class Cat:
         self.climb_key = None
         self.hang_key = None                     # atap jendela tempat bergelantung
         self.hang_dx = 0.0
+        self.following = False                   # sedang berjalan ke kursor (mode ikuti kursor)
+        self.follow_offset = 0.0                 # jarak dari kursor (beberapa kucing tidak bertumpuk)
         self.pounce_to = None
         self.cd_cursor = self.cd_climb = 0
         self.events = []
@@ -391,6 +396,7 @@ class Cat:
             self._do(kind, **kw)
         self._afk(world)
         self._cursor(world)
+        self._follow(world)
         if self._move(world):
             return
         if 0 <= self.duration <= self.t:
@@ -504,6 +510,36 @@ class Cat:
             self.set_state("pounce_ready", self.rng.randint(25, 45))
             self.cd_cursor = 7 * FPS
 
+    def _follow(self, world):
+        """Mode ikuti kursor: jalan / lari ke bawah kursor, lalu duduk menunggu di dekatnya."""
+        st = self.state
+        if (not self.opts.follow or world.cursor is None or self.target is not None
+                or st not in FREE):
+            self.following = False
+            return
+        k = self.scale
+        d = world.cursor[0] + self.follow_offset * k - self.center
+        ad = abs(d)
+        if self.following:
+            if ad < 25 * k:                              # sudah di bawah kursor
+                self.following = False
+                self.set_state("sit", self.rng.randint(150, 400))
+                return
+            want = "run" if ad > 200 * k else "walk" if ad < 70 * k else st
+            if want not in GROUND_MOVES:
+                want = "walk"
+            self.dir = 1 if d > 0 else -1
+            if st != want:
+                self.set_state(want, -1)
+        elif ad > 80 * k and st in FOLLOW_START:         # kursor menjauh: kejar
+            self.following = True
+            self.dir = 1 if d > 0 else -1
+            self.set_state("run" if ad > 150 * k else "walk", -1)
+        elif st in GROUND_MOVES:                         # sudah dekat: jangan jalan-jalan sendiri
+            self.set_state("sit", self.rng.randint(150, 400))
+        elif st in ("idle", "sit", "look") and ad > 20 * k:
+            self.dir = 1 if d > 0 else -1                # tetap menghadap kursor
+
     def _move(self, world):
         """Gerak di permukaan. Return True kalau state sudah berganti."""
         st = self.state
@@ -554,6 +590,12 @@ class Cat:
         if st == "pounce":
             self.pounce_to = None
             self.set_state("sit", 40)
+        elif self.following:                     # kursor di luar jangkauan: tunggu di pinggir
+            self.following = False
+            if s.kind == "window" and world.cursor is not None and world.cursor[1] > s.y:
+                self._leap_down()                # kursor di bawah atap: lompat turun
+            else:
+                self.set_state("sit", 90)
         elif self.target is not None:
             if s.kind == "window":
                 self._leap_down()                # tujuan di bawah: lompat turun
@@ -576,7 +618,8 @@ class Cat:
 
     def _try_climb(self, world, step):
         """Sampai di sisi jendela: kadang-kadang memanjat ke atapnya."""
-        if not self.opts.climb or self.cd_climb or self.support is None or self.support.kind != "floor":
+        if (not self.opts.climb or self.cd_climb or self.following or self.support is None
+                or self.support.kind != "floor"):
             return False
         k = self.scale
         front = self.center + self.dir * self.w * 0.3

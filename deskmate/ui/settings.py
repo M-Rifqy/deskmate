@@ -5,7 +5,7 @@ from tkinter import ttk
 from ..config import LANGUAGES, MAX_CATS, SIZES, SPEEDS
 from ..sprites import available_skins
 
-CHECKS_BEHAVIOR = ["hide_fullscreen", "afk_sleep", "chase_cursor", "climb_windows", "sound"]
+CHECKS_BEHAVIOR = ["hide_fullscreen", "afk_sleep", "chase_cursor", "follow_cursor", "climb_windows", "sound"]
 SPINS = [("break_every", 0, 600), ("water_every", 0, 600), ("pomodoro_focus", 1, 180),
          ("pomodoro_break", 1, 60)]
 
