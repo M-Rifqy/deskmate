@@ -244,10 +244,11 @@ python tools/slice_v2.py
   The `SELECT` table at the top picks which sheet each animation comes from.
 
 **Adding a skin** (another cat): put recolored copies of the four sheets in `assets/skins/<name>/`
-(`spritesheet.webp`, `sheet_b.webp`, `sheet_c.webp`, `sheet_d.webp`, same layout as the originals) and run
+(`spritesheet.webp`, `sheet_b.webp` to `sheet_f.webp`, same layout as the originals; `sheet_e` and `sheet_f`
+are optional) and run
 both scripts with `--skin <name>`. The new cat shows up in **Settings → Cat** automatically.
 
-Animations that don't have their own sprite yet fall back to a similar one (see `FALLBACK` in `deskmate/brain.py`):
+If a skin has no sprite for an animation, it falls back to a similar one (see `FALLBACK` in `deskmate/brain.py`):
 `wave_hello` and `wave_bye` use `meow`, `hang` uses `held`, `laptop_focus` and `pillow_sleep` use `sleep`.
 
 After changing the sprites, regenerate the README images with:
