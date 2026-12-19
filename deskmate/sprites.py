@@ -46,7 +46,44 @@ def load_frames(skin, scale=1.0, root=SPRITES_DIR):
         img = Image.open(f).convert("RGBA")
         img = scaled(img, scale * (PROP_SCALE if name.startswith(PROP_PREFIX) else 1.0))
         frames.setdefault(name, []).append(img)
+    if "held_angry" not in frames:
+        add_held_angry(frames)
     return frames
+
+
+def anger_mark(img):
+    """Ambil tanda marah merah dari pose 'angry' (hanya piksel kemerahan)."""
+    px = img.load()
+    mask = Image.new("L", img.size, 0)
+    mp = mask.load()
+    for y in range(img.height):
+        for x in range(img.width):
+            pr, pg, pb, pa = px[x, y]
+            if pa > 0 and pr > 150 and pg < 120 and pb < 120 and pr - pg > 60:
+                mp[x, y] = 255
+    box = mask.getbbox()
+    if box is None:
+        return None
+    mark = Image.new("RGBA", img.size, (0, 0, 0, 0))
+    mark.paste(img, (0, 0), mask)
+    return mark.crop(box)
+
+
+def add_held_angry(frames, shake=3):
+    """Marah karena diangkat kelamaan: pose 'held' yang meronta (geser kiri-kanan) + tanda marah."""
+    held = frames.get("held")
+    if not held:
+        return
+    mark = anger_mark(frames["angry"][0]) if frames.get("angry") else None
+    out = []
+    for i in range(len(held) * 2):
+        base = held[i // 2]
+        canvas = Image.new("RGBA", (base.width + shake, base.height), (0, 0, 0, 0))
+        canvas.alpha_composite(base, (shake if i % 2 else 0, 0))
+        if mark is not None:                       # tanda marah di kiri atas, sedikit naik-turun
+            canvas.alpha_composite(mark, (1, 1 + (i % 2)))
+        out.append(canvas)
+    frames["held_angry"] = out
 
 
 def cat_box(frames):

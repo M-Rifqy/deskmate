@@ -90,6 +90,14 @@ class BrainTests(unittest.TestCase):
         self.world.now = 103.5
         cat.update(self.world)
         self.assertEqual(cat.state, "angry")
+        self.assertEqual(cat.frame()[0], "held")                  # tanpa held_angry: tetap pose diangkat
+        cat.counts = dict(COUNTS, held_angry=6)
+        seen = set()
+        for _ in range(30):
+            cat.update(self.world)
+            seen.add(cat.frame())
+        self.assertEqual({name for name, i in seen}, {"held_angry"})
+        self.assertGreater(len(seen), 3)                           # meronta, bukan gambar diam
         cat.end_drag()
         self.assertEqual(cat.state, "air")
         self.assertTrue(run(cat, self.world, 200, lambda c: c.state == "land"))

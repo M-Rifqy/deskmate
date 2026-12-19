@@ -5,7 +5,7 @@ import unittest
 from pathlib import Path
 
 from deskmate import updates
-from deskmate.brain import ANIMS, FALLBACK
+from deskmate.brain import ANIMS
 from deskmate.config import DEFAULTS, Config
 from deskmate.i18n import STRINGS, tr
 from deskmate.reminders import Reminders
@@ -114,9 +114,9 @@ class SpriteTests(unittest.TestCase):
     def test_ragdoll_has_every_animation(self):
         self.assertEqual(available_skins()[0], "ragdoll")
         frames = load_frames("ragdoll")
-        for name, *_ in ANIMS.values():
-            if name not in FALLBACK:
-                self.assertIn(name, frames, name)
+        for name, *_ in ANIMS.values():                 # Ragdoll punya semua, tanpa pengganti
+            self.assertIn(name, frames, name)
+        self.assertEqual(len(frames["held_angry"]), 2 * len(frames["held"]))
         for prop in ("food", "water", "yarn", "box"):
             self.assertIn(PROP_PREFIX + prop, frames)
 

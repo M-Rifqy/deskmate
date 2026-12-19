@@ -57,7 +57,7 @@ ANIMS = {
     "focus":        ("laptop_focus", 12, "loop"),
 }
 # sprite yang belum ada -> pengganti sementara
-FALLBACK = {"wave_hello": "meow", "wave_bye": "meow", "hang": "held",
+FALLBACK = {"held_angry": "held", "wave_hello": "meow", "wave_bye": "meow", "hang": "held",
             "laptop_focus": "sleep", "pillow_sleep": "sleep"}
 
 # aktivitas acak: (state, bobot)
@@ -652,6 +652,9 @@ class Cat:
             return ("fall", (self.t // ANIMS["fall"][1]) % self.n("fall"))
         if s == "hop":
             return ("jump", 0)
+        if s == "angry" and self.dragging:           # diangkat kelamaan: meronta sambil marah
+            name = resolve("held_angry", self.counts)
+            return (name, (self.t // 4) % self.n(name))
         if s in REACTIONS:
             return (s, 0)
         name, rate, mode = ANIMS[s]
