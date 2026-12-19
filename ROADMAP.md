@@ -24,6 +24,7 @@ What's done, and what's next for Deskmate. Ideas and requests are welcome in the
 - Sleepier at night, livelier in the morning
 - Plays with the mouse cursor (pounce & swat)
 - Follow my cursor mode
+- One-click updates from inside the app
 - Walks across multiple monitors
 - Climbs onto windows, rides along when they move, drops when they close
 - Sound support (meow, purr, pop)

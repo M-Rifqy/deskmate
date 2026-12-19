@@ -44,8 +44,15 @@ Root: HKCU; Subkey: "Software\Microsoft\Windows\CurrentVersion\Run"; ValueType: 
 
 [Run]
 Filename: "{app}\{#AppExe}"; Description: "Launch {#AppName} now"; Flags: nowait postinstall skipifsilent
+; update dari dalam aplikasi (/RELAUNCH=1): buka lagi Deskmate setelah dipasang diam-diam
+Filename: "{app}\{#AppExe}"; Flags: nowait; Check: ShouldRelaunch
 
 [Code]
+function ShouldRelaunch: Boolean;
+begin
+  Result := ExpandConstant('{param:RELAUNCH|0}') = '1';
+end;
+
 // Hapus entri "jalan otomatis" saat uninstall, termasuk yang dinyalakan dari menu aplikasi
 procedure CurUninstallStepChanged(CurUninstallStep: TUninstallStep);
 begin

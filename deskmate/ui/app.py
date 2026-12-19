@@ -14,6 +14,7 @@ from .. import APP_NAME, VERSION, updates, winapi
 from ..brain import FPS, Opts
 from ..config import MAX_CATS, SIZES, SPEEDS, Config
 from ..i18n import tr
+from ..paths import DATA_DIR, FROZEN
 from ..reminders import Reminders
 from ..sound import Sound
 from ..sprites import available_skins, icon_image
@@ -64,6 +65,8 @@ class App:
         self.cursor_hist = []
         self.settings_win = None
         self.closing = self.leaving = False
+        self.update_info = None                     # (tag, halaman rilis, url installer) kalau ada versi baru
+        self.updating = False
         self.autostart = winapi.is_autostart()
         self.tray_title = APP_NAME
         self.n = 0
@@ -406,7 +409,9 @@ class App:
             Item(lambda: T("settings"), self.open_settings),
             Item(lambda: T("autostart"), self.toggle_autostart, checked=lambda: self.autostart),
             SEP,
-            Item(lambda: T("check_updates"), lambda: self.check_updates(manual=True)),
+            Item(lambda: T("install_update", version=self.update_info[0]) if self.update_info
+                 else T("check_updates"),
+                 lambda: self.install_update() if self.update_info else self.check_updates(manual=True)),
             Item(lambda: T("quit"), self.quit),
         ]
 
@@ -529,9 +534,11 @@ class App:
         self.cfg.set("last_update_check", int(time.time()))
         cv = self.cats[0] if self.cats else None
         if res[0] == "ok" and updates.is_newer(res[1]):
+            self.update_info = res[1:]
+            self.tray.update_menu()                 # menu: "Check for updates" -> "Install update"
             text = self.t("update_available", version=res[1])
             if cv:
-                self.say(cv, text, 15, on_click=lambda url=res[2]: webbrowser.open(url))
+                self.say(cv, text, 20, on_click=self.install_update)
             self.notify(text)
         elif manual:
             text = self.t("up_to_date", version=VERSION) if res[0] == "ok" else self.t("update_failed")
@@ -539,6 +546,49 @@ class App:
                 self.say(cv, text, 5)
             if not self.shown:
                 self.notify(text)
+
+    def install_update(self):
+        """Unduh installer versi terbaru, lalu pasang diam-diam dan buka lagi Deskmate."""
+        if self.updating or not self.update_info:
+            return
+        tag, page, asset = self.update_info
+        if not (FROZEN and asset):                  # versi source / tanpa installer: buka halaman rilis
+            webbrowser.open(page)
+            return
+        self.updating = True
+        cv = self.cats[0] if self.cats else None
+        if cv:
+            self.say(cv, self.t("update_downloading", version=tag), 120)
+        dest = DATA_DIR / "updates" / f"Deskmate-Setup-{tag}.exe"
+
+        def work():
+            try:
+                updates.download(asset, dest)
+                res = ("ok", dest)
+            except Exception:
+                res = ("error",)
+            self.actions.put(lambda: self.on_update_downloaded(res, page))
+        threading.Thread(target=work, daemon=True).start()
+
+    def on_update_downloaded(self, res, page):
+        cv = self.cats[0] if self.cats else None
+        if res[0] != "ok":
+            self.updating = False
+            text = self.t("update_download_failed")
+            if cv:
+                self.say(cv, text, 15, on_click=lambda: webbrowser.open(page))
+            self.notify(text)
+            return
+        try:
+            updates.launch_installer(res[1], os.getpid())
+        except OSError:
+            self.updating = False
+            if cv:
+                self.say(cv, self.t("update_download_failed"), 15, on_click=lambda: webbrowser.open(page))
+            return
+        if cv:
+            self.say(cv, self.t("update_installing"), 3)
+        self.root.after(1500, self.shutdown)        # installer menunggu aplikasi ini tertutup
 
     def quit(self):
         if self.leaving:

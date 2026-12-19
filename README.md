@@ -84,6 +84,8 @@ Perfect company for work, study, or just making your desktop feel a little more 
 3. Done! Your cat will appear on top of the taskbar.
 
 Already have Deskmate? Just run the new installer. It updates in place and keeps your settings.
+From v2.2 on you don't even need that: click **Check for updates** in the menu, then click the cat when she
+says a new version is out. She downloads it, installs it and comes right back.
 
 > [!NOTE]
 > Windows may show **"Windows protected your PC"**. Click **More info → Run anyway**.
@@ -110,7 +112,7 @@ Already have Deskmate? Just run the new installer. It updates in place and keeps
 - **Speed** · **Size** · **Cats** (1 to 3)
 - **Settings...**: everything else, including reminders and language
 - **Start with Windows**
-- **Check for updates**
+- **Check for updates**: when a new version is out this becomes **Install update**, one click and she updates herself
 - **Quit**
 
 <details>
@@ -143,6 +145,7 @@ Already have Deskmate? Just run the new installer. It updates in place and keeps
 
 Yes. Deskmate doesn't collect any data and doesn't need admin rights. It only goes online when you
 click **Check for updates** (or turn on automatic checks), and then it only asks GitHub for the latest version number.
+It downloads an update only when you click to install it, and only the official installer from this repo's releases.
 The only thing it saves is your settings, in `%APPDATA%\Deskmate\config.json`.
 All of its source code is in this repo.
 </details>
@@ -272,7 +275,7 @@ deskmate/
   reminders.py              break / water / Pomodoro timers
   config.py, i18n.py        settings and English / Indonesian text
   sprites.py, sound.py      loading sprites & skins, optional sounds
-  updates.py                "Check for updates" (GitHub Releases)
+  updates.py                check for updates and install them (GitHub Releases)
   winapi.py                 Windows calls: monitors, windows, cursor, idle time, autostart
   ui/app.py                 tray icon, menus, main loop
   ui/views.py               cat, speech bubble and prop windows

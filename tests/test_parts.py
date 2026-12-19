@@ -139,6 +139,37 @@ class UpdateTests(unittest.TestCase):
         self.assertFalse(updates.is_newer("v2.0.0", "2.0.0"))
         self.assertFalse(updates.is_newer("v1.9", "2.0.0"))
 
+    def test_parse_release_finds_installer(self):
+        data = {"tag_name": "v2.2.0", "html_url": "https://example/rel",
+                "assets": [{"name": "notes.txt", "browser_download_url": "https://example/n"},
+                           {"name": "Deskmate-Setup.exe", "browser_download_url": "https://example/s.exe"}]}
+        self.assertEqual(updates.parse_release(data), ("v2.2.0", "https://example/rel", "https://example/s.exe"))
+        self.assertIsNone(updates.parse_release({"tag_name": "v2.2.0", "assets": []})[2])
+
+    def test_download_checks_installer(self):
+        with tempfile.TemporaryDirectory() as d:
+            good = Path(d, "src.exe")
+            good.write_bytes(b"MZ" + b"\0" * updates.MIN_SIZE)
+            dest = Path(d, "out", "Deskmate-Setup-v9.exe")
+            updates.download(good.as_uri(), dest)
+            self.assertTrue(dest.exists())
+            self.assertFalse(Path(str(dest) + ".part").exists())
+            bad = Path(d, "page.html")                             # mis. halaman error, bukan installer
+            bad.write_bytes(b"<html>not found</html>")
+            with self.assertRaises(ValueError):
+                updates.download(bad.as_uri(), Path(d, "bad.exe"))
+            self.assertFalse(Path(d, "bad.exe").exists())
+            self.assertFalse(Path(d, "bad.exe.part").exists())
+
+    def test_installer_command_waits_then_installs_silently(self):
+        cmd = updates.installer_command(r"C:\Users\it's me\Setup.exe", 1234)
+        self.assertEqual(cmd[0], "powershell.exe")
+        script = cmd[-1]
+        self.assertTrue(script.startswith("Wait-Process -Id 1234"))
+        self.assertIn("'C:\\Users\\it''s me\\Setup.exe'", script)       # tanda kutip di-escape
+        for arg in ("/SILENT", "/SUPPRESSMSGBOXES", "/RELAUNCH=1"):
+            self.assertIn(arg, script)
+
 
 if __name__ == "__main__":
     unittest.main()
