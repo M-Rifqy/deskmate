@@ -14,7 +14,7 @@ using Microsoft.Win32;
 
 [assembly: AssemblyTitle("Deskmate")]
 [assembly: AssemblyProduct("Deskmate")]
-[assembly: AssemblyVersion("3.2.0.0")]
+[assembly: AssemblyVersion("3.3.0.0")]
 
 static class Native {
     [StructLayout(LayoutKind.Sequential)] public struct PT { public int X, Y; }
