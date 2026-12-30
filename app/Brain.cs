@@ -24,6 +24,15 @@ class Brain {
         get { return focus; }
         set { focus = value; if (value) { homeX = Follow && room.Width > 0 ? room.Right - 110 * U : X; homeY = Follow && room.Width > 0 ? room.Bottom - 6 * U : Y; } else if (State == "work") Go("sit"); }
     }
+    // asleep where she is until you wake her, whatever the pointer does
+    bool nap;
+    public bool Nap { get { return nap; } set { if (nap == value) return; nap = value; still = 0; if (value) { if (Calm) { Go("sleep"); sqv -= 4; } } else if (State == "sleep") { Go("sit"); sqv += 5; Sound("meow3"); } } }
+    // plays one reaction on the spot, for the preview in the Deskmate window
+    public void Act(string s, string text) {
+        note = null; notes.Clear(); Focus = false; lift = still = shake = 0; love = s == "pet" ? 200 : 0; vx = vy = 0; Go("sit"); sqv += 5;
+        if (s == "work") { focus = true; homeX = X; homeY = Y; } else if (text != null) Tell(s, text, 5); else Go(s);
+        if (s == "startled") Sound("meow2"); else if (s == "pet") Sound("purr");
+    }
     bool Busy { get { return State == "break" || State == "drink" || State == "work"; } }
 
     static double Clamp(double v, double a, double b) { return Math.Max(a, Math.Min(b, v)); }
@@ -54,12 +63,12 @@ class Brain {
         if (ty > area.Bottom - 14 * U) tx += (mx < (area.Left + area.Right) / 2.0 ? 1 : -1) * 120 * U * Math.Min(1, (ty - area.Bottom + 14 * U) / (60 * U));
         tx = Clamp(tx, area.Left + 90 * U, area.Right - 90 * U); ty = Clamp(ty, area.Top + 185 * U, area.Bottom - 4 * U);
         room = area;
-        if (focus) { tx = homeX; ty = homeY; } else if (!Follow) { tx = X; ty = Y; }
+        if (focus) { tx = homeX; ty = homeY; } else if (nap || !Follow) { tx = X; ty = Y; }
         double dx = tx - X, dy = ty - Y, dist = Dist(dx, dy);
         love = Math.Max(0, love - 60 * dt); shake = Math.Max(0, shake - 2.5 * dt);
-        bool close = Dist(mx - X, my - (Y - 90 * U)) < 260 * U && !focus && note == null;
+        bool close = Dist(mx - X, my - (Y - 90 * U)) < 260 * U && !focus && !nap && note == null;
 
-        if (State == "sleep" && (dist > 150 * U || d >= 1 && close)) { Go("sit"); sqv += 5; Sound("meow3"); }
+        if (State == "sleep" && !nap && (dist > 150 * U || d >= 1 && close)) { Go("sit"); sqv += 5; Sound("meow3"); }
         if (React && click && close && clickCool < 0 && State != "hug" && State != "leap") { clickCool = 7; still = 0; Go("startled"); sqv += 6; Sound("meow2"); }
         if (React && wheel && close && wheelCool < 0 && Calm && State != "tail") { wheelCool = 14; still = love = 0; Go("tail"); }
         if (Calm && shake > 5 && close) { shake = 0; Go("dizzy"); }
@@ -75,7 +84,7 @@ class Brain {
             if (note != null) { if (State == "wave" && t > 1.9) Go("sit"); }
             else if (dist > 130 * U) { Go("chase"); sqv += 3; }
             else if (State == "wave") { if (t > 1.9) Go("sit"); }
-            else if (still > 14) { Go("sleep"); sqv -= 4; }
+            else if (nap || still > 14) { Go("sleep"); sqv -= 4; }
             else if (still > nextIdle) { nextIdle = still + 5; if (rnd.NextDouble() < 0.65) Hello(); else Go("tail"); }
         } else if (State == "chase") {
             want = Clamp(dist * 2.6, 90 * U, 620 * U);

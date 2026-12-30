@@ -54,28 +54,28 @@ static class Settings {
     public static readonly string Folder = Path.Combine(Environment.GetFolderPath(Environment.SpecialFolder.ApplicationData), "Deskmate");
     static readonly string File = Path.Combine(Folder, "settings.ini");
     static readonly Dictionary<string, string> v = new Dictionary<string, string>();
-    static Settings() { try { foreach (var l in System.IO.File.ReadAllLines(File)) { int i = l.IndexOf('='); if (i > 0) v[l.Substring(0, i)] = l.Substring(i + 1); } } catch (IOException) { } catch (UnauthorizedAccessException) { } }
+    static Settings() { if (Program.Testing) return; try { foreach (var l in System.IO.File.ReadAllLines(File)) { int i = l.IndexOf('='); if (i > 0) v[l.Substring(0, i)] = l.Substring(i + 1); } } catch (IOException) { } catch (UnauthorizedAccessException) { } }
     public static string Get(string k, string d) { string s; return v.TryGetValue(k, out s) ? s : d; }
     static string old;                                                  // settings from Deskmate 2 are the defaults until changed here
     public static string Old(string k, string d) {
-        if (old == null) try { old = System.IO.File.ReadAllText(Path.Combine(Folder, "config.json")); } catch (IOException) { old = ""; } catch (UnauthorizedAccessException) { old = ""; }
+        if (Program.Testing) return d; if (old == null) try { old = System.IO.File.ReadAllText(Path.Combine(Folder, "config.json")); } catch (IOException) { old = ""; } catch (UnauthorizedAccessException) { old = ""; }
         var m = System.Text.RegularExpressions.Regex.Match(old, "\"" + k + "\"\\s*:\\s*\"?(\\w+)"); return m.Success ? m.Groups[1].Value : d;
     }
     public static int Minutes(string k, int d, int min, int max) { int n; return int.TryParse(Get(k, Old(k, d.ToString())), out n) && n >= min && n <= max ? n : d; }
     public static bool On(string k, bool d) { return Get(k, d ? "1" : "0") == "1"; }
     public static void Set(string k, string s) {
-        v[k] = s; try { Directory.CreateDirectory(Folder); var o = new List<string>(); foreach (var p in v) o.Add(p.Key + "=" + p.Value); System.IO.File.WriteAllLines(File, o); } catch (IOException) { } catch (UnauthorizedAccessException) { }
+        v[k] = s; if (Program.Testing) return; try { Directory.CreateDirectory(Folder); var o = new List<string>(); foreach (var p in v) o.Add(p.Key + "=" + p.Value); System.IO.File.WriteAllLines(File, o); } catch (IOException) { } catch (UnauthorizedAccessException) { }
     }
 }
 
 class CatWindow : Form {
     const string RunKey = @"Software\Microsoft\Windows\CurrentVersion\Run", RunName = "Deskmate";
     static readonly bool Id = Settings.Old("language", CultureInfo.CurrentUICulture.TwoLetterISOLanguageName) == "id";
-    static string L(string en, string id) { return Settings.Get("lang", Id ? "id" : "en") == "id" ? id : en; }
+    public static string L(string en, string id) { return Settings.Get("lang", Id ? "id" : "en") == "id" ? id : en; }
 
     readonly Brain brain = new Brain(); readonly object gate = new object(); readonly NotifyIcon tray = new NotifyIcon();
     readonly System.Windows.Forms.Timer slow = new System.Windows.Forms.Timer { Interval = 600 }; readonly Dictionary<string, byte[]> wavs = new Dictionary<string, byte[]>();
-    System.Media.SoundPlayer player; IntPtr hwnd; volatile bool quit, hidden, clicked, wheeled, sound; volatile float size = 0.6f; bool? wasMuted; float dpi = 1;
+    System.Media.SoundPlayer player; IntPtr hwnd; volatile bool quit, hidden, clicked, wheeled, sound; volatile int volume = 50; Panel panel; EventWaitHandle knock; public static bool Quiet; volatile float size = 0.6f; bool? wasMuted; float dpi = 1;
 
     public static string Trace;                                         // --trace <file>: log state changes with the pointer held still and timers sped up, for testing
     string traced = "";
@@ -85,15 +85,13 @@ class CatWindow : Form {
         using (var g = Graphics.FromHwnd(IntPtr.Zero)) dpi = g.DpiX / 96f;
         foreach (var n in new[] { "meow2", "meow3", "purr", "pop" }) using (var s = Assembly.GetExecutingAssembly().GetManifestResourceStream(n + ".wav")) {
             var b = new byte[s.Length]; s.Read(b, 0, b.Length);
-            int at = 12; while (at + 8 < b.Length && BitConverter.ToInt32(b, at) != 0x61746164) at += 8 + BitConverter.ToInt32(b, at + 4);   // find the "data" chunk
-            for (int i = at + 8; i + 1 < b.Length; i += 2) { short q = (short)(BitConverter.ToInt16(b, i) * 0.45); b[i] = (byte)q; b[i + 1] = (byte)(q >> 8); }  // 16-bit samples, quieter
             wavs[n] = b;
         }
-        brain.Sound = Play; brain.Follow = Settings.On("follow", true); brain.React = Settings.On("react", true); brain.Edge = Settings.On("edge", false); sound = Settings.On("sound", Settings.Old("sound", "false") == "true");
+        brain.Sound = Play; volume = Settings.Minutes("volume", 50, 0, 100); brain.Follow = Settings.On("follow", true); brain.React = Settings.On("react", true); brain.Edge = Settings.On("edge", false); sound = Settings.On("sound", Settings.Old("sound", "false") == "true");
         timers.BreakEvery = Settings.Minutes("break_every", 0, 0, 600); timers.WaterEvery = Settings.Minutes("water_every", 0, 0, 600); timers.FocusMin = Settings.Minutes("pomodoro_focus", 25, 1, 180); timers.RestMin = Settings.Minutes("pomodoro_break", 5, 1, 180);
         if (Trace != null) { timers.BreakEvery = 4; timers.WaterEvery = 3; timers.FocusMin = 3; timers.RestMin = 1; }
         float z; if (float.TryParse(Settings.Get("size", Settings.Old("size", "") == "Small" ? "0.42" : Settings.Old("size", "") == "Large" ? "0.85" : "0.6"), NumberStyles.Float, CultureInfo.InvariantCulture, out z) && z >= 0.3f && z <= 1.5f) size = z;
-        tray.Icon = Icon.ExtractAssociatedIcon(Application.ExecutablePath); tray.Text = "Deskmate"; tray.ContextMenuStrip = new ContextMenuStrip(); tray.ContextMenuStrip.Opening += delegate { BuildMenu(); }; BuildMenu(); tray.Visible = true; tray.BalloonTipClicked += delegate { InstallUpdate(); };
+        tray.Icon = Icon.ExtractAssociatedIcon(Application.ExecutablePath); tray.Text = "Deskmate"; tray.ContextMenuStrip = new ContextMenuStrip(); tray.MouseClick += (o, e) => { if (e.Button == MouseButtons.Left) OpenPanel(); }; tray.ContextMenuStrip.Opening += delegate { BuildMenu(); }; BuildMenu(); tray.Visible = !Program.Testing; tray.BalloonTipClicked += delegate { InstallUpdate(); };
         slow.Tick += delegate { Watch(); }; slow.Start();
     }
     protected override CreateParams CreateParams { get { var p = base.CreateParams; p.ExStyle |= 0x80000 | 0x20 | 0x80 | 0x08000000 | 0x8; return p; } }  // layered, click-through, tool window, never active, topmost
@@ -104,6 +102,10 @@ class CatWindow : Form {
         var dev = new[] { new Native.RawDev { Page = 1, Usage = 2, Flags = 0x100, Hwnd = hwnd } }; Native.RegisterRawInputDevices(dev, 1, Marshal.SizeOf(dev[0]));
         var a = Screen.PrimaryScreen.WorkingArea; brain.X = a.Left + a.Width / 2; brain.Y = a.Bottom - 10; brain.Hello();
         new Thread(Loop) { IsBackground = true, Name = "cat" }.Start();
+        knock = new EventWaitHandle(false, EventResetMode.AutoReset, "Deskmate_Open");      // starting Deskmate again opens the window
+        ThreadPool.RegisterWaitForSingleObject(knock, delegate { try { BeginInvoke((Action)OpenPanel); } catch (InvalidOperationException) { } }, null, -1, false);
+        using (var k = Registry.CurrentUser.OpenSubKey(RunKey, true)) if (k != null && (k.GetValue(RunName) as string) == "\"" + Application.ExecutablePath + "\"") k.SetValue(RunName, RunLine);   // older versions started without --tray
+        if (!Quiet) BeginInvoke((Action)OpenPanel);
     }
 
     protected override void WndProc(ref Message m) {
@@ -114,7 +116,51 @@ class CatWindow : Form {
         base.WndProc(ref m);
     }
 
-    void Play(string n) { if (!sound || hidden) return; try { player = new System.Media.SoundPlayer(new MemoryStream(wavs[n])); player.Play(); } catch (InvalidOperationException) { } }
+    public void Play(string n) {
+        if (!sound || hidden || volume == 0) return;
+        var b = (byte[])wavs[n].Clone(); double loud = volume * 0.009;
+        int at = 12; while (at + 8 < b.Length && BitConverter.ToInt32(b, at) != 0x61746164) at += 8 + BitConverter.ToInt32(b, at + 4);   // find the "data" chunk
+        for (int i = at + 8; i + 1 < b.Length; i += 2) { short q = (short)(BitConverter.ToInt16(b, i) * loud); b[i] = (byte)q; b[i + 1] = (byte)(q >> 8); }  // 16-bit samples
+        try { player = new System.Media.SoundPlayer(new MemoryStream(b)); player.Play(); } catch (InvalidOperationException) { }
+    }
+
+    // ---- everything the tray menu and the window can change ----
+    static readonly string RunLine = "\"" + Application.ExecutablePath + "\" --tray";
+    static string Bit(bool b) { return b ? "1" : "0"; }
+    public Reminders Timers { get { return timers; } }
+    public bool Follow { get { return brain.Follow; } set { lock (gate) brain.Follow = value; Settings.Set("follow", Bit(value)); } }
+    public bool React { get { return brain.React; } set { lock (gate) brain.React = value; Settings.Set("react", Bit(value)); } }
+    public bool Edge { get { return brain.Edge; } set { lock (gate) brain.Edge = value; Settings.Set("edge", Bit(value)); } }
+    public bool Nap { get { return brain.Nap; } set { if (value && timers.Phase != null) StopPomodoro(); lock (gate) brain.Nap = value; } }
+    public bool SoundOn { get { return sound; } set { sound = value; Settings.Set("sound", Bit(value)); if (value && volume == 0) SetVolume(50, true); } }
+    public int Volume { get { return volume; } }
+    public void SetVolume(int v, bool save) { volume = Math.Max(0, Math.Min(100, v)); sound = volume > 0; if (save) { Settings.Set("volume", volume.ToString()); Settings.Set("sound", Bit(sound)); } }
+    public float CatSize { get { return size; } set { size = value; Settings.Set("size", value.ToString(CultureInfo.InvariantCulture)); } }
+    public void SetPomodoro(int focus, int rest) { timers.FocusMin = focus; timers.RestMin = rest; Settings.Set("pomodoro_focus", focus.ToString()); Settings.Set("pomodoro_break", rest.ToString()); }
+    public void SetBreak(int n) { timers.BreakEvery = n; Settings.Set("break_every", n.ToString()); }
+    public void SetWater(int n) { timers.WaterEvery = n; Settings.Set("water_every", n.ToString()); }
+    public void SetLang(string code) { Settings.Set("lang", code); Status = null; }
+    static bool pretend;                                                // the self-test never touches the registry
+    public bool AutoStart {
+        get { if (Program.Testing) return pretend; using (var k = Registry.CurrentUser.OpenSubKey(RunKey)) return k != null && k.GetValue(RunName) != null; }
+        set { if (Program.Testing) { pretend = value; return; } using (var w = Registry.CurrentUser.CreateSubKey(RunKey)) if (value) w.SetValue(RunName, RunLine); else w.DeleteValue(RunName, false); }
+    }
+    public string Status; public string Newer { get { return update == null ? null : update.Tag; } }
+    public void CheckOrInstall() { if (Program.Testing) return; if (update != null) InstallUpdate(); else CheckUpdate(); }
+    public string Doing {
+        get {
+            if (brain.Nap) return L("Napping", "Sedang tidur");
+            if (timers.Phase != null) return timers.Phase == "focus" ? L("Focus " + timers.Left + " left", "Fokus tinggal " + timers.Left) : L("Break " + timers.Left + " left", "Istirahat tinggal " + timers.Left);
+            return brain.Follow ? L("Following your cursor", "Mengikuti kursormu") : L("Staying in one place", "Diam di tempat");
+        }
+    }
+    void OpenPanel() {
+        if (panel == null) {
+            panel = new Panel(this, dpi);
+            panel.FormClosed += delegate { panel = null; if (!quit && !Settings.On("told", false)) { Settings.Set("told", "1"); Say(L("I'm still here! Open me from the tray icon.", "Aku masih di sini! Buka aku dari ikon tray.")); Status = null; } };
+        }
+        panel.Show(); if (panel.WindowState == FormWindowState.Minimized) panel.WindowState = FormWindowState.Normal; panel.Activate();
+    }
 
     void Watch() {
         int s; hidden = Native.SHQueryUserNotificationState(out s) == 0 && s >= 2 && s <= 4;   // full-screen app, game or presentation
@@ -133,8 +179,8 @@ class CatWindow : Form {
         tray.Text = timers.Phase == null ? "Deskmate" : timers.Phase == "focus" ? L("Focus " + timers.Left + " left", "Fokus tinggal " + timers.Left) : L("Break " + timers.Left + " left", "Istirahat tinggal " + timers.Left);
     }
     readonly Reminders timers = new Reminders(); readonly Stopwatch clock = Stopwatch.StartNew(); double ticked;
-    void StartPomodoro() { timers.Start(); lock (gate) { brain.Focus = true; brain.Tell("wave", L("Focus time! " + timers.FocusMin + " min", "Waktunya fokus! " + timers.FocusMin + " menit"), 4); } }
-    void StopPomodoro() { timers.Stop(); lock (gate) { brain.Focus = false; brain.Tell("wave", L("Pomodoro stopped", "Pomodoro dihentikan"), 3); } }
+    public void StartPomodoro() { timers.Start(); lock (gate) { brain.Nap = false; brain.Focus = true; brain.Tell("wave", L("Focus time! " + timers.FocusMin + " min", "Waktunya fokus! " + timers.FocusMin + " menit"), 4); } }
+    public void StopPomodoro() { timers.Stop(); lock (gate) { brain.Focus = false; brain.Tell("wave", L("Pomodoro stopped", "Pomodoro dihentikan"), 3); } }
     public static bool? ReadMute() {                                    // null when there is no sound device
         object n = null, o = null; IDevice d = null;
         try {
@@ -181,7 +227,7 @@ class CatWindow : Form {
     static void Log(Exception e) { try { File.WriteAllText(Path.Combine(Path.GetTempPath(), "deskmate-error.txt"), e.ToString()); } catch (IOException) { } }
 
     Release update; bool updating;
-    void Say(string text) { tray.ShowBalloonTip(6000, "Deskmate", text, ToolTipIcon.None); }
+    void Say(string text) { Status = text; if (panel == null) tray.ShowBalloonTip(6000, "Deskmate", text, ToolTipIcon.None); }
     void Background(Action work, string failed) {                       // runs work off the UI thread; the menu is refreshed afterwards
         if (updating) return; updating = true;
         ThreadPool.QueueUserWorkItem(delegate {
@@ -200,36 +246,36 @@ class CatWindow : Form {
         Background(() => { string setup = Updates.Download(r.Setup, Path.Combine(Settings.Folder, "updates", "Deskmate-Setup-" + r.Tag + ".exe")); Updates.Launch(setup, Process.GetCurrentProcess().Id); BeginInvoke((Action)Close); },
             L("The update couldn't be downloaded.", "Update gagal diunduh."));
     }
-    static Version Current { get { var v = Assembly.GetExecutingAssembly().GetName().Version; return new Version(v.Major, v.Minor, v.Build); } }
+    public static Version Current { get { var v = Assembly.GetExecutingAssembly().GetName().Version; return new Version(v.Major, v.Minor, v.Build); } }
 
     void BuildMenu() {
         var m = tray.ContextMenuStrip.Items; m.Clear();
-        Check(m, L("Follow my cursor", "Ikuti kursor saya"), brain.Follow, b => { lock (gate) brain.Follow = b; Settings.Set("follow", b ? "1" : "0"); });
-        Check(m, L("React to clicks and scrolling", "Bereaksi ke klik dan scroll"), brain.React, b => { lock (gate) brain.React = b; Settings.Set("react", b ? "1" : "0"); });
-        Check(m, L("Sounds", "Suara"), sound, b => { sound = b; Settings.Set("sound", b ? "1" : "0"); if (b) Play("meow3"); });
-        Check(m, L("White outline", "Garis tepi putih"), brain.Edge, b => { lock (gate) brain.Edge = b; Settings.Set("edge", b ? "1" : "0"); });
+        var open = new ToolStripMenuItem(L("Open Deskmate", "Buka Deskmate")); open.Font = new Font(open.Font, FontStyle.Bold); open.Click += delegate { OpenPanel(); }; m.Add(open);
+        Check(m, L("Nap", "Tidurkan"), Nap, b => Nap = b); m.Add(new ToolStripSeparator());
+        Check(m, L("Follow my cursor", "Ikuti kursor saya"), brain.Follow, b => Follow = b);
+        Check(m, L("React to clicks and scrolling", "Bereaksi ke klik dan scroll"), brain.React, b => React = b);
+        Check(m, L("Sounds", "Suara"), sound, b => { SoundOn = b; if (b) Play("meow3"); });
+        Check(m, L("White outline", "Garis tepi putih"), brain.Edge, b => Edge = b);
         m.Add(new ToolStripSeparator());
         var pomo = new ToolStripMenuItem(timers.Phase == null ? L("Start Pomodoro", "Mulai Pomodoro") : L("Stop Pomodoro", "Hentikan Pomodoro") + " (" + timers.Left + ")"); pomo.Click += delegate { if (timers.Phase == null) StartPomodoro(); else StopPomodoro(); }; m.Add(pomo);
         var len = new ToolStripMenuItem(L("Pomodoro length", "Durasi Pomodoro")); m.Add(len); var pairs = new List<int[]> { new[] { 15, 3 }, new[] { 25, 5 }, new[] { 50, 10 } };
         if (!pairs.Exists(p => p[0] == timers.FocusMin && p[1] == timers.RestMin)) pairs.Insert(0, new[] { timers.FocusMin, timers.RestMin });
         foreach (var p in pairs) {
             int f = p[0], r = p[1]; var it = new ToolStripMenuItem(L(f + " min focus, " + r + " min break", f + " menit fokus, " + r + " menit istirahat")) { Checked = f == timers.FocusMin && r == timers.RestMin };
-            it.Click += delegate { timers.FocusMin = f; timers.RestMin = r; Settings.Set("pomodoro_focus", f.ToString()); Settings.Set("pomodoro_break", r.ToString()); }; len.DropDownItems.Add(it);
+            it.Click += delegate { SetPomodoro(f, r); }; len.DropDownItems.Add(it);
         }
-        Every(m, L("Break reminder", "Pengingat istirahat"), timers.BreakEvery, n => { timers.BreakEvery = n; Settings.Set("break_every", n.ToString()); });
-        Every(m, L("Water reminder", "Pengingat minum"), timers.WaterEvery, n => { timers.WaterEvery = n; Settings.Set("water_every", n.ToString()); });
+        Every(m, L("Break reminder", "Pengingat istirahat"), timers.BreakEvery, SetBreak);
+        Every(m, L("Water reminder", "Pengingat minum"), timers.WaterEvery, SetWater);
         m.Add(new ToolStripSeparator());
         var sub = new ToolStripMenuItem(L("Size", "Ukuran")); m.Add(sub);
         foreach (var p in new[] { new { N = L("Small", "Kecil"), V = 0.42f }, new { N = L("Medium", "Sedang"), V = 0.6f }, new { N = L("Large", "Besar"), V = 0.85f } }) {
-            float v = p.V; var it = new ToolStripMenuItem(p.N) { Checked = Math.Abs(size - v) < 0.01 }; it.Click += delegate { size = v; Settings.Set("size", v.ToString(CultureInfo.InvariantCulture)); BuildMenu(); }; sub.DropDownItems.Add(it);
+            float v = p.V; var it = new ToolStripMenuItem(p.N) { Checked = Math.Abs(size - v) < 0.01 }; it.Click += delegate { CatSize = v; }; sub.DropDownItems.Add(it);
         }
         var lang = new ToolStripMenuItem("Language / Bahasa"); m.Add(lang);
-        foreach (var c in new[] { "en", "id" }) { string code = c; var it = new ToolStripMenuItem(c == "en" ? "English" : "Indonesia") { Checked = L("en", "id") == c }; it.Click += delegate { Settings.Set("lang", code); BuildMenu(); }; lang.DropDownItems.Add(it); }
+        foreach (var c in new[] { "en", "id" }) { string code = c; var it = new ToolStripMenuItem(c == "en" ? "English" : "Indonesia") { Checked = L("en", "id") == c }; it.Click += delegate { SetLang(code); }; lang.DropDownItems.Add(it); }
         m.Add(new ToolStripSeparator());
-        using (var k = Registry.CurrentUser.OpenSubKey(RunKey)) Check(m, L("Start with Windows", "Mulai saat Windows menyala"), k != null && k.GetValue(RunName) != null, b => {
-            using (var w = Registry.CurrentUser.CreateSubKey(RunKey)) if (b) w.SetValue(RunName, "\"" + Application.ExecutablePath + "\""); else w.DeleteValue(RunName, false);
-        });
-        var up = new ToolStripMenuItem(update != null ? L("Install update ", "Pasang update ") + update.Tag : L("Check for updates", "Cek update") + " (v" + Current + ")"); up.Click += delegate { if (update != null) InstallUpdate(); else CheckUpdate(); }; m.Add(up);
+        Check(m, L("Start with Windows", "Mulai saat Windows menyala"), AutoStart, b => AutoStart = b);
+        var up = new ToolStripMenuItem(update != null ? L("Install update ", "Pasang update ") + update.Tag : L("Check for updates", "Cek update") + " (v" + Current + ")"); up.Click += delegate { CheckOrInstall(); }; m.Add(up);
         var q = new ToolStripMenuItem(L("Quit", "Keluar")); q.Click += delegate { Close(); }; m.Add(q);
     }
     static void Every(ToolStripItemCollection m, string text, int now, Action<int> set) {
@@ -238,15 +284,17 @@ class CatWindow : Form {
     }
     static void Check(ToolStripItemCollection m, string text, bool on, Action<bool> set) { var it = new ToolStripMenuItem(text) { Checked = on, CheckOnClick = true }; it.CheckedChanged += delegate { set(it.Checked); }; m.Add(it); }
 
-    protected override void OnFormClosed(FormClosedEventArgs e) { quit = true; slow.Stop(); tray.Visible = false; tray.Dispose(); base.OnFormClosed(e); }
+    protected override void OnFormClosed(FormClosedEventArgs e) { quit = true; slow.Stop(); if (panel != null) panel.Close(); tray.Visible = false; tray.Dispose(); base.OnFormClosed(e); }
 }
 
 static class Program {
+    public static bool Testing;
     [STAThread] static int Main(string[] a) {
-        if (a.Length == 2 && a[0] == "--selftest") return SelfTest(a[1]);
+        if (a.Length == 2 && a[0] == "--selftest") { Testing = true; return SelfTest(a[1]) + PanelTest(a[1]); }
         if (a.Length == 2 && a[0] == "--trace") CatWindow.Trace = a[1];
+        CatWindow.Quiet = CatWindow.Trace != null || Array.IndexOf(a, "--tray") >= 0;
         bool first; using (var one = new Mutex(true, "Deskmate_SingleInstance", out first)) {
-            if (!first) return 0;
+            if (!first) { EventWaitHandle other; if (!CatWindow.Quiet && EventWaitHandle.TryOpenExisting("Deskmate_Open", out other)) using (other) other.Set(); return 0; }
             Native.SetProcessDPIAware(); Application.EnableVisualStyles(); Application.Run(new CatWindow()); GC.KeepAlive(one); return 0;
         }
     }
@@ -292,4 +340,25 @@ static class Program {
         return miss.Count == 0 && sane ? 0 : 1;
     }
     static int press;
+
+    // draws every tab of the window off screen in both languages, then presses every control; nothing is saved and the registry is left alone
+    static int PanelTest(string dir) {
+        Native.SetProcessDPIAware(); string log = ""; int bad = 0; var pressed = new HashSet<string>();
+        using (var cat = new CatWindow()) foreach (var lang in new[] { "en", "id" }) using (var p = new Panel(cat, 1)) {
+            cat.SetLang(lang); p.ClientSize = new Size(1040, 640);
+            Action<string> draw = name => { using (var b = new Bitmap(p.ClientSize.Width, p.ClientSize.Height)) using (var g = Graphics.FromImage(b)) { p.Render(g, true); if (name != null) b.Save(Path.Combine(dir, "window-" + lang + "-" + name + ".png"), ImageFormat.Png); } };
+            foreach (var tab in new[] { "react", "focus", "options" }) {
+                p.Tab = tab; for (int i = 0; i < 70; i++) p.Live(1 / 60.0); draw(tab);
+                foreach (var id in p.Ids) {
+                    if (id == "quit" || id.StartsWith("tab:") || id.StartsWith("lang:")) continue;
+                    try { p.Press(id); pressed.Add(id); for (int i = 0; i < 20; i++) p.Live(1 / 60.0); draw(null); } catch (Exception e) { bad = 1; log += id + ": " + e.Message + "\r\n"; }
+                }
+                cat.CatSize = 0.6f; cat.SetVolume(50, true); if (cat.Nap) cat.Nap = false; if (cat.Timers.Phase != null) cat.StopPomodoro();
+            }
+        }
+        var n = new Brain { X = 300, Y = 400, U = 0.75 }; var area = new Rectangle(0, 0, 1280, 680); for (int i = 0; i < 60; i++) n.Step(1 / 60.0, 300, 300, false, false, area);
+        n.Nap = true; bool slept = true; for (int i = 0; i < 600; i++) { n.Step(1 / 60.0, 200 + i, 300, i % 50 == 0, false, area); if (i > 300 && n.State != "sleep") slept = false; } n.Nap = false; for (int i = 0; i < 60; i++) n.Step(1 / 60.0, 900, 300, false, false, area);
+        if (!slept || n.State != "chase") { bad = 1; log += "nap: " + slept + " " + n.State + "\r\n"; }
+        File.AppendAllText(Path.Combine(dir, "selftest.txt"), "\r\nwindow: " + pressed.Count + " controls pressed, " + (bad == 0 ? "ok" : "FAILED\r\n" + log)); return bad;
+    }
 }

@@ -200,7 +200,8 @@ static class Rig {
         g.Restore(st);
     }
 
-    public static void Draw(Graphics g, Look s) {
+    public static void Draw(Graphics g, Look s) { lock (P) Both(g, s); }      // the desktop cat and the preview draw from different threads
+    static void Both(Graphics g, Look s) {
         if (s.Edge) { outline = true; Pass(g, s); outline = false; }
         Pass(g, s);
     }

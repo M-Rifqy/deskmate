@@ -24,12 +24,13 @@ Your clicks go straight through her, and she hides while an app is fullscreen.
 - **Pomodoro**: while you focus she sits in the corner typing on her laptop and leaves your mouse alone. When it's break time she comes back with a sign. The time left is in the tray icon's tooltip and menu.
 - **Break and water reminders**: she holds up a sign or drinks a glass of water. Only time you actually use the computer counts, and break reminders pause during a Pomodoro.
 
-All of them are in the tray menu, and off until you turn them on.
+All of them are in the Deskmate window and the tray menu, and off until you turn them on.
 
 ## Install
 
 1. Download `Deskmate-Setup.exe` from the [latest release](https://github.com/M-Rifqy/deskmate/releases/latest) and run it. No admin rights needed.
-2. Right-click the cat icon in the tray for the menu: follow, reactions, Pomodoro, reminders, sounds, white outline, size, language, start with Windows, check for updates, quit.
+2. The Deskmate window opens with a live preview of the cat, a button for each reaction, the Pomodoro timer, reminders and settings. Closing it leaves the cat running; click the cat icon in the tray to open it again.
+3. Right-click the tray icon for the quick menu: follow, reactions, Pomodoro, reminders, sounds, white outline, size, language, start with Windows, check for updates, quit.
 
 Windows may show **"Windows protected your PC"** because the app isn't code-signed yet. Click **More info → Run anyway**.
 
@@ -44,7 +45,7 @@ It goes online only when you click **Check for updates**. Settings are kept in `
 ## For developers
 
 ```
-app/         the Windows app (C#, no dependencies): Rig.cs draws, Brain.cs decides, Program.cs is the window and tray menu, Reminders.cs is the timers, Updates.cs installs updates
+app/         the Windows app (C#, no dependencies): Rig.cs draws, Brain.cs decides, Program.cs is the desktop cat and tray menu, Panel.cs is the Deskmate window, Reminders.cs is the timers, Updates.cs installs updates
 sounds/      cat sounds, built into the exe
 prototype/   the browser version the app was ported from, and the pose sheets
 classic/     Deskmate 1 and 2, the pixel cat (Python)
