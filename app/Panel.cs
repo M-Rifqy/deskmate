@@ -50,7 +50,7 @@ class Panel : Form {
         beat.Interval = pet.Resting || pet.State == "sleep" ? 80 : Form.ActiveForm == this ? 33 : 50;
         double now = clock.Elapsed.TotalSeconds; Live(Math.Min(0.1, now - last)); last = now;
         var s = Stage; Invalidate(new Rectangle((int)(s.X * k), (int)(s.Y * k), (int)(s.Width * k) + 1, (int)(s.Height * k) + 1));
-        string was = sign; sign = cat.Doing + cat.Coat.Id + cat.Wear.Key + (int)cat.Hunger.Full + cat.HungerOn + cat.ToyKind + cat.SoundNote + cat.Follow + cat.React + cat.Edge + cat.SoundOn + cat.Volume + cat.CatSize + cat.Nap + cat.Timers.Phase + cat.Timers.Left + cat.Status + L("e", "i"); if (was != sign) Invalidate();
+        string was = sign; sign = cat.Doing + cat.Coat.Id + cat.Wear.Key + (int)cat.Hunger.Full + cat.HungerOn + cat.ToyKind + cat.SoundNote + cat.Follow + cat.React + cat.Climb + cat.Edge + cat.SoundOn + cat.Volume + cat.CatSize + cat.Nap + cat.Timers.Phase + cat.Timers.Left + cat.Status + L("e", "i"); if (was != sign) Invalidate();
     }
     public void Live(double dt) {                                       // the preview cat looks at the pointer and can be petted; she stays on her spot
         pet.U = Unit * k; pet.Edge = cat.Edge; pet.Coat = cat.Coat; pet.Wear = cat.Wear; pet.Full = cat.Hunger.Full / 100; pet.Meter = false; pet.X = Foot.X * k; pet.Y = Foot.Y * k; if (workUntil > 0 && clock.Elapsed.TotalSeconds > workUntil) { workUntil = 0; pet.Focus = false; }
@@ -268,6 +268,7 @@ class Panel : Form {
 
     void Options(Graphics g, float x, float y) {
         Toggle(g, "auto", x, y, L("Start with Windows", "Mulai saat Windows menyala"), null, cat.AutoStart, () => cat.AutoStart = !cat.AutoStart); y += 60;
+        Toggle(g, "climb", x, y, L("Climb on windows", "Panjat jendela"), null, cat.Climb, () => cat.Climb = !cat.Climb); y += 60;
         Toggle(g, "edge", x, y, L("Outline", "Garis tepi"), L("Easier to see on any wallpaper", "Lebih terlihat di wallpaper apa pun"), cat.Edge, () => cat.Edge = !cat.Edge); y += 76;
         Toggle(g, "hunger", x, y, L("She gets hungry", "Bisa lapar"), L("Full to empty in about 4 hours of use", "Dari kenyang sampai habis sekitar 4 jam"), cat.HungerOn, () => cat.HungerOn = !cat.HungerOn); y += 76;
         Fill(g, new RectangleF(x, y, Side, 60), 14, Card); Words(g, L("Language", "Bahasa"), x + 16, y + 20, 14, false, Text1);

@@ -93,7 +93,7 @@ class CatWindow : Form {
         brain.Sound = Play; brain.Coat = Coat.Find(Settings.Get("coat", "black"));
         brain.Wear = new Wear { Tint = Settings.Minutes("wear_tint", 0, 0, Wear.Tints.Length - 1) }; foreach (var slot in new[] { "head", "face", "neck" }) { string item = Settings.Get("wear_" + slot, "none"); if (Array.IndexOf(Wear.Items(slot), item) >= 0) brain.Wear = brain.Wear.With(slot, item); }
         double full; if (double.TryParse(Settings.Get("full", "80"), NumberStyles.Float, CultureInfo.InvariantCulture, out full) && full >= 0 && full <= 100) hunger.Full = full; hunger.On = Settings.On("hunger", true); ShowHunger();
-        volume = Settings.Minutes("volume", 50, 0, 100); brain.Follow = Settings.On("follow", true); brain.React = Settings.On("react", true); brain.Edge = Settings.On("edge", false); sound = Settings.On("sound", Settings.Old("sound", "false") == "true");
+        volume = Settings.Minutes("volume", 50, 0, 100); brain.Follow = Settings.On("follow", true); brain.React = Settings.On("react", true); brain.Edge = Settings.On("edge", false); brain.Climb = Settings.On("climb", Settings.Old("climb_windows", "true") == "true"); sound = Settings.On("sound", Settings.Old("sound", "false") == "true");
         timers.BreakEvery = Settings.Minutes("break_every", 0, 0, 600); timers.WaterEvery = Settings.Minutes("water_every", 0, 0, 600); timers.FocusMin = Settings.Minutes("pomodoro_focus", 25, 1, 180); timers.RestMin = Settings.Minutes("pomodoro_break", 5, 1, 180);
         if (Trace != null) { timers.BreakEvery = 4; timers.WaterEvery = 3; timers.FocusMin = 3; timers.RestMin = 1; }
         float z; if (float.TryParse(Settings.Get("size", Settings.Old("size", "") == "Small" ? "0.42" : Settings.Old("size", "") == "Large" ? "0.85" : "0.6"), NumberStyles.Float, CultureInfo.InvariantCulture, out z) && z >= 0.3f && z <= 1.5f) size = z;
@@ -138,6 +138,7 @@ class CatWindow : Form {
     public bool Follow { get { return brain.Follow; } set { lock (gate) brain.Follow = value; Settings.Set("follow", Bit(value)); } }
     public bool React { get { return brain.React; } set { lock (gate) brain.React = value; Settings.Set("react", Bit(value)); } }
     public bool Edge { get { return brain.Edge; } set { lock (gate) brain.Edge = value; Settings.Set("edge", Bit(value)); } }
+    public bool Climb { get { return brain.Climb; } set { lock (gate) brain.Climb = value; Settings.Set("climb", Bit(value)); } }
     public Coat Coat { get { return brain.Coat; } set { lock (gate) brain.Coat = value; Settings.Set("coat", value.Id); } }
     public Wear Wear { get { return brain.Wear; } set { lock (gate) brain.Wear = value; Settings.Set("wear_head", value.Head); Settings.Set("wear_face", value.Face); Settings.Set("wear_neck", value.Neck); Settings.Set("wear_tint", value.Tint.ToString()); } }
     readonly Hunger hunger = new Hunger(); double fullSaved;
@@ -182,6 +183,7 @@ class CatWindow : Form {
             if (brain.Nap) return L("Napping", "Sedang tidur");
             if (timers.Phase != null) return timers.Phase == "focus" ? L("Focus " + timers.Left + " left", "Fokus tinggal " + timers.Left) : L("Break " + timers.Left + " left", "Istirahat tinggal " + timers.Left);
             if (ToyKind != "none") return ToyKind == "yarn" ? L("Playing with yarn", "Main bola benang") : ToyKind == "laser" ? L("Chasing the laser", "Mengejar laser") : L("In love with her box", "Betah di kardus");
+            if (brain.Up) return L("On top of a window", "Nongkrong di atas jendela");
             return brain.Follow ? L("Following your cursor", "Mengikuti kursormu") : L("Staying in one place", "Diam di tempat");
         }
     }
@@ -246,7 +248,7 @@ class CatWindow : Form {
     }
 
     void Loop() {
-        Layer me = new Layer(), it = new Layer(); float made = 0; bool blank = false; ToyWindow shown = null; string drawn = ""; bool open = false;
+        Layer me = new Layer(), it = new Layer(); float made = 0; bool blank = false; ToyWindow shown = null; string drawn = ""; bool open = false; double looked = -1, carried = -1; Rectangle at = Rectangle.Empty;
         var clock = Stopwatch.StartNew(); double last = 0;
         while (!quit) {
             try {
@@ -263,7 +265,10 @@ class CatWindow : Form {
                 bool ctrl = Trace == null && Native.GetAsyncKeyState(0x11) < 0, grab = brain.Held || ctrl && Reach(m.X, m.Y, brain.U);
                 if (grab != open) { open = grab; int ex = Native.GetWindowLong(hwnd, -20); Native.SetWindowLong(hwnd, -20, grab ? ex & ~0x20 : ex | 0x20); }   // outside the lock: this waits for the window thread
                 var spot = new Point(m.X, m.Y); if (tw != null && !brain.Held && tw.Toy.Kind != "laser" && !brain.Focus) spot = new Point((int)tw.Toy.X, (int)tw.Toy.Y - 2); var area = Screen.FromPoint(spot).WorkingArea;
+                List<Roof> tops = null; if (now - looked > 0.4) { looked = now; tops = brain.Climb ? Roofs.Look() : new List<Roof>(); }
+                long on = brain.Watching; Rectangle place = Rectangle.Empty; bool there = on != 0 && Roofs.Where(on, out place); if (on != 0 && place != at) { at = place; carried = now; }
                 lock (gate) {
+                    if (tops != null) brain.Tops = tops; if (on != 0) brain.Track(on, there, place);
                     bool c = clicked; int w = wheeled; clicked = false; wheeled = 0;
                     if (tw != null) lock (tw.Toy) { if (tw.Toy.Kind == "laser") { tw.Toy.X = m.X; tw.Toy.Y = m.Y; } else tw.Toy.Step(dt, brain.U, area); }
                     brain.Wait = ctrl && Math.Abs(m.X - brain.X) < 300 * brain.U && Math.Abs(m.Y - brain.Y) < 340 * brain.U; if (ctrl) w = 0;
@@ -275,6 +280,7 @@ class CatWindow : Form {
                     if (look != drawn) { drawn = look; y.Paint(it.G, brain.U, inside); it.Show(tw.Hwnd, p.X - it.Px / 2.0, p.Y - it.Px / 2.0); }
                     if (y.Moving || y.Kind == "laser") rest = asleep = false;
                 }
+                if (now - carried < 0.5) rest = asleep = false;         // keep up with a window that is being moved
                 Put(me);
                 if (asleep) Thread.Sleep(75); else if (rest) Thread.Sleep(42); else if (Native.DwmFlush() != 0) Thread.Sleep(15);
             } catch (Exception e) { Log(e); Thread.Sleep(1000); }
@@ -320,6 +326,7 @@ class CatWindow : Form {
         m.Add(new ToolStripSeparator());
         Check(m, L("Follow my cursor", "Ikuti kursor saya"), brain.Follow, b => Follow = b);
         Check(m, L("React to clicks and scrolling", "Bereaksi ke klik dan scroll"), brain.React, b => React = b);
+        Check(m, L("Climb on windows", "Panjat jendela"), brain.Climb, b => Climb = b);
         Check(m, L("Sounds", "Suara"), sound, b => { SoundOn = b; if (b) Play("meow3"); });
         Check(m, L("Outline", "Garis tepi"), brain.Edge, b => Edge = b);
         m.Add(new ToolStripSeparator());
@@ -433,6 +440,23 @@ static class Program {
             bool ok = waits && near && floor && !nan && flew > 250 && states.Contains("fall") && (states.Contains("land") || states.Contains("dizzy")) && c.State != "held" && c.State != "fall"; held = ok ? "ok" : "WRONG waits " + waits + " near " + near + " floor " + floor + " flew " + (int)flew + " " + string.Join(">", states);
             sheet.Save(Path.Combine(dir, "selftest-held.png"), ImageFormat.Png);
         }
+        string climb = ""; using (var sheet = new Bitmap(8 * 300, 2 * 330)) using (var sg = Graphics.FromImage(sheet)) using (var f = new Bitmap(px, px, PixelFormat.Format32bppPArgb)) using (var fg = Graphics.FromImage(f)) {
+            sg.Clear(Color.FromArgb(205, 220, 225)); var win = new Rectangle(600, 260, 420, 300); var areas = new List<Rectangle> { area }; int shot = 0; bool nan = false; var states = new List<string>(); double cx = 300, cy = 300;
+            var c = new Brain { X = 300, Y = 420, U = 0.75, ClimbIn = 0.5, Coat = Coat.All[2] };
+            Func<List<KeyValuePair<long, Rectangle>>> list = () => new List<KeyValuePair<long, Rectangle>> { new KeyValuePair<long, Rectangle>(7, win) }; Action look = () => c.Tops = Roofs.Tops(list(), new HashSet<long>(), areas); look();
+            Action<int> go = n => { for (int i = 0; i < n; i++) { if (i % 24 == 0 && c.Tops.Count > 0) look(); if (c.Watching != 0) c.Track(7, c.Tops.Count > 0, win); c.Step(1 / 60.0, cx, cy, false, 0, area); if (double.IsNaN(c.X + c.Y)) nan = true; if (states.Count == 0 || states[states.Count - 1] != c.State) states.Add(c.State); } };
+            Action snap = () => { c.Paint(fg); fg.Flush(); float ox = shot % 8 * 300, oy = shot / 8 * 330; sg.SetClip(new RectangleF(ox, oy, 298, 328)); if (c.Tops.Count > 0) { float wx = (float)(ox + 150 + win.X - c.X), wy = (float)(oy + 220 + win.Y - c.Y); sg.FillRectangle(Brushes.White, wx, wy, win.Width, win.Height); sg.FillRectangle(Brushes.SteelBlue, wx, wy, win.Width, 24); } sg.DrawImage(f, (float)(ox + 150 - px / 2.0), (float)(oy + 220 - px * Brain.Ground), px, px); sg.ResetClip(); shot++; };
+            Func<string, bool> until = s => { for (int i = 0; i < 900 && c.State != s; i++) go(1); return c.State == s; };
+            bool climbed = until("chase"); go(20); snap(); climbed &= until("climb"); go(12); snap(); go(20); snap(); climbed &= until("leap"); go(12); snap(); climbed &= until("land") && c.Up && c.Y == 260; go(60); snap();
+            double x0 = c.X; bool rode = true; for (int i = 0; i < 60; i++) { win.X -= 4; win.Y += 1; go(1); rode &= c.Up && Math.Abs(c.X - (x0 - 4 * (i + 1))) < 0.01 && c.Y == win.Y; } win = new Rectangle(win.X, win.Y, 300, 300); go(3); rode &= c.Up && c.X <= win.Right; snap();
+            cx = 1200; cy = 640; go(200); bool stays = c.Up; go(60 * 20); snap(); stays &= c.Up; cx = 1190; for (int i = 0; i < 60 * 40 && c.Up; i++) { cx = 1190 + i % 2 * 5; go(1); } bool left = !c.Up && until("chase");
+            go(120); c.Grab(); cx = win.X + 150; cy = win.Y - 150; go(60); c.Release(); go(40); bool put = c.Up && c.Y == win.Y; snap();
+            c.Tops.Clear(); go(5); bool fell = c.State == "drop" && !c.Up; go(8); snap(); double y0 = win.Y; go(60); fell &= c.Y > y0 + 100 && !c.Up; snap();
+            var o = new Brain { X = 300, Y = 420, U = 0.75, ClimbIn = 0, Climb = false }; o.Tops = Roofs.Tops(list(), new HashSet<long>(), areas); for (int i = 0; i < 1200; i++) o.Step(1 / 60.0, 300, 300, false, 0, area); bool off = !o.Up;
+            var hid = Roofs.Tops(new List<KeyValuePair<long, Rectangle>> { new KeyValuePair<long, Rectangle>(1, new Rectangle(500, 100, 200, 400)), new KeyValuePair<long, Rectangle>(2, new Rectangle(400, 300, 600, 300)), new KeyValuePair<long, Rectangle>(3, area) }, new HashSet<long> { 3 }, areas).FindAll(w => w.Id == 2); bool cut = hid.Count == 2 && hid[0].R == 500 && hid[1].L == 700;
+            bool ok = climbed && rode && stays && left && put && fell && off && cut && !nan; climb = ok ? "ok" : "WRONG climbed " + climbed + " rode " + rode + " stays " + stays + " left " + left + " put " + put + " fell " + fell + " off " + off + " cut " + cut + " " + string.Join(">", states);
+            sheet.Save(Path.Combine(dir, "selftest-climb.png"), ImageFormat.Png);
+        }
         string toys = ""; using (var sheet = new Bitmap(8 * 300, 4 * 240)) using (var sg = Graphics.FromImage(sheet)) using (var f = new Bitmap(px, px, PixelFormat.Format32bppPArgb)) using (var fg = Graphics.FromImage(f)) using (var tb = new Bitmap(173, 173, PixelFormat.Format32bppPArgb)) using (var tg = Graphics.FromImage(tb)) {
             sg.Clear(Color.FromArgb(205, 220, 225)); int row2 = 0;
             foreach (var kind in new[] { "yarn", "laser", "box", "drag" }) {
@@ -455,8 +479,8 @@ static class Program {
             pass(30, 0); pass(9, 0); pass(6, 400); pass(9, 0); q.Start(); pass(31, 0); }
         bool timed = timing == "break@10 water@15 break@20 break@30 water@30 | | | | water@6 water@21 rest@25 focus@30 | ";
         var need = new[] { "work", "break", "drink", "roll", "eat", "hungry", "chase", "sit", "startled", "pet", "tail", "dizzy", "hug", "sleep", "wave", "crouch", "leap", "land" }; var miss = new List<string>(); foreach (var n in need) if (!seen.Contains(n)) miss.Add(n);
-        bool sane = !double.IsNaN(b.X) && !double.IsNaN(b.Y) && b.X > 0 && b.X < 1280 && b.Y > 0 && b.Y <= 680 && timed && fed && !toys.Contains("WRONG") && held == "ok" && !seen.Contains("LEFT WORK") && !seen.Contains("STUCK AT WORK");
-        File.WriteAllText(Path.Combine(dir, "selftest.txt"), "missing: " + string.Join(", ", miss) + "\r\ntimers " + (timed ? "ok" : "WRONG") + ": " + timing + "\r\nhunger and rolling ok: " + fed + "\r\npicked up: " + held + "\r\ntoys: " + toys + "\r\nchecks ok: " + sane + "\r\nms per drawn frame: " + (ms / frames).ToString("0.00", CultureInfo.InvariantCulture) + "\r\ncoats: " + coats + "\r\nWindows mute reads as: " + (CatWindow.ReadMute().HasValue ? CatWindow.ReadMute().ToString() : "unavailable") + "\r\nseen: " + string.Join(", ", seen));
+        bool sane = !double.IsNaN(b.X) && !double.IsNaN(b.Y) && b.X > 0 && b.X < 1280 && b.Y > 0 && b.Y <= 680 && timed && fed && !toys.Contains("WRONG") && held == "ok" && climb == "ok" && !seen.Contains("LEFT WORK") && !seen.Contains("STUCK AT WORK");
+        File.WriteAllText(Path.Combine(dir, "selftest.txt"), "missing: " + string.Join(", ", miss) + "\r\ntimers " + (timed ? "ok" : "WRONG") + ": " + timing + "\r\nhunger and rolling ok: " + fed + "\r\npicked up: " + held + "\r\nclimbing: " + climb + "\r\ntoys: " + toys + "\r\nchecks ok: " + sane + "\r\nms per drawn frame: " + (ms / frames).ToString("0.00", CultureInfo.InvariantCulture) + "\r\ncoats: " + coats + "\r\nWindows mute reads as: " + (CatWindow.ReadMute().HasValue ? CatWindow.ReadMute().ToString() : "unavailable") + "\r\nseen: " + string.Join(", ", seen));
         return miss.Count == 0 && sane ? 0 : 1;
     }
     static int press;

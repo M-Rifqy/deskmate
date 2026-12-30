@@ -9,6 +9,7 @@ Pick her coat in the Deskmate window: black, orange tabby, calico, tuxedo, ragdo
 
 - **Feed her**: she gets hungry over about four hours of use and asks for food. Give her fish, kibble or milk from the window or the tray menu. You can switch hunger off.
 - **Toys**: a ball of yarn to drag and throw, a laser she chases, and a cardboard box she jumps into. Drag the box and she comes along.
+- **Window climbing**: now and then she climbs a window that isn't maximized, sits or naps on top, and rides along when you move it. You can also drop her there yourself.
 - **Your own sounds**: pick a WAV or MP3 for greeting, surprise, petting and eating.
 
 ## What she does
@@ -42,18 +43,18 @@ All of them are in the Deskmate window and the tray menu, and off until you turn
 
 Windows may show **"Windows protected your PC"** because the app isn't code-signed yet. Click **More info → Run anyway**.
 
-**Coming from Deskmate 2?** Version 3 replaces the pixel cat in place and keeps your reminder, Pomodoro, sound, size and language settings. It doesn't have window climbing or multiple cats.
+**Coming from Deskmate 2?** Version 3 replaces the pixel cat in place and keeps your reminder, Pomodoro, sound, size and language settings. It doesn't have multiple cats.
 The pixel version is still in [`classic/`](classic/), and its last installer is [v2.2.1](https://github.com/M-Rifqy/deskmate/releases/tag/v2.2.1).
 
 ## Privacy
 
-Deskmate reads the pointer position, whether a mouse button was pressed or the wheel turned, and whether Windows is muted, and how long the computer has been idle. None of it is recorded or sent.
+Deskmate reads the pointer position, whether a mouse button was pressed or the wheel turned, and whether Windows is muted, how long the computer has been idle, whether Ctrl is held (to pick her up), and where windows are on the screen (to climb them), but not their titles or contents. None of it is recorded or sent.
 It goes online only when you click **Check for updates**. Settings are kept in `%APPDATA%\Deskmate`.
 
 ## For developers
 
 ```
-app/         the Windows app (C#, no dependencies): Rig.cs draws, Coats.cs has the colours, Wear.cs the accessories, Sounds.cs your own sounds, Toys.cs the toys, Brain.cs decides, Program.cs is the desktop cat and tray menu, Panel.cs is the Deskmate window, Reminders.cs is the timers, Updates.cs installs updates
+app/         the Windows app (C#, no dependencies): Rig.cs draws, Coats.cs has the colours, Wear.cs the accessories, Sounds.cs your own sounds, Toys.cs the toys, Roofs.cs finds windows to climb, Brain.cs decides, Program.cs is the desktop cat and tray menu, Panel.cs is the Deskmate window, Reminders.cs is the timers, Updates.cs installs updates
 sounds/      cat sounds, built into the exe
 prototype/   the browser version the app was ported from, and the pose sheets
 classic/     Deskmate 1 and 2, the pixel cat (Python)
