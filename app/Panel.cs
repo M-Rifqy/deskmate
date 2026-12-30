@@ -28,7 +28,7 @@ class Panel : Form {
     public Panel(CatWindow cat, float dpi) {
         this.cat = cat; k = dpi; Text = "Deskmate"; Icon = Icon.ExtractAssociatedIcon(Application.ExecutablePath); AutoScaleMode = AutoScaleMode.None; BackColor = Back; DoubleBuffered = true; ResizeRedraw = true; KeyPreview = true;
         var room = Screen.FromPoint(Cursor.Position).WorkingArea; StartPosition = FormStartPosition.CenterScreen;
-        ClientSize = new Size((int)Math.Min(1040 * k, room.Width - 40), (int)Math.Min(640 * k, room.Height - 60)); MinimumSize = new Size((int)Math.Min(860 * k, room.Width), (int)Math.Min(640 * k, room.Height));
+        ClientSize = new Size((int)Math.Min(1040 * k, room.Width - 40), (int)Math.Min(640 * k, room.Height - 60)); MinimumSize = new Size((int)Math.Min(980 * k, room.Width), (int)Math.Min(640 * k, room.Height));
         pet.Sound = cat.Play; pet.Hello();
         beat.Tick += delegate { Beat(); }; beat.Start();
     }
@@ -50,7 +50,7 @@ class Panel : Form {
         beat.Interval = pet.Resting || pet.State == "sleep" ? 80 : Form.ActiveForm == this ? 33 : 50;
         double now = clock.Elapsed.TotalSeconds; Live(Math.Min(0.1, now - last)); last = now;
         var s = Stage; Invalidate(new Rectangle((int)(s.X * k), (int)(s.Y * k), (int)(s.Width * k) + 1, (int)(s.Height * k) + 1));
-        string was = sign; sign = cat.Doing + cat.Coat.Id + cat.Wear.Key + (int)cat.Hunger.Full + cat.HungerOn + cat.SoundNote + cat.Follow + cat.React + cat.Edge + cat.SoundOn + cat.Volume + cat.CatSize + cat.Nap + cat.Timers.Phase + cat.Timers.Left + cat.Status + L("e", "i"); if (was != sign) Invalidate();
+        string was = sign; sign = cat.Doing + cat.Coat.Id + cat.Wear.Key + (int)cat.Hunger.Full + cat.HungerOn + cat.ToyKind + cat.SoundNote + cat.Follow + cat.React + cat.Edge + cat.SoundOn + cat.Volume + cat.CatSize + cat.Nap + cat.Timers.Phase + cat.Timers.Left + cat.Status + L("e", "i"); if (was != sign) Invalidate();
     }
     public void Live(double dt) {                                       // the preview cat looks at the pointer and can be petted; she stays on her spot
         pet.U = Unit * k; pet.Edge = cat.Edge; pet.Coat = cat.Coat; pet.Wear = cat.Wear; pet.Full = cat.Hunger.Full / 100; pet.Meter = false; pet.X = Foot.X * k; pet.Y = Foot.Y * k; if (workUntil > 0 && clock.Elapsed.TotalSeconds > workUntil) { workUntil = 0; pet.Focus = false; }
@@ -141,13 +141,21 @@ class Panel : Form {
 
     void DrawBar(Graphics g) {
         var s = Stage; var r = new RectangleF(s.X, s.Bottom + Gap, s.Width, Bar); Fill(g, r, 16, Card);
-        Segments(g, "size", new RectangleF(r.X + 10, r.Y + 11, 270, 42), new[] { L("Small", "Kecil"), L("Medium", "Sedang"), L("Large", "Besar") }, cat.CatSize < 0.5 ? 0 : cat.CatSize < 0.7 ? 1 : 2, i => cat.CatSize = new[] { 0.42f, 0.6f, 0.85f }[i]);
-        float x = r.X + 298; Button(g, "sound", new RectangleF(x, r.Y + 11, 42, 42), "", false, () => { cat.SoundOn = !cat.SoundOn; if (cat.SoundOn) cat.Play("meow3"); }); Speaker(g, x + 21, r.Y + 32, cat.SoundOn);
-        var t = new RectangleF(x + 48, r.Y + 15, Math.Max(60, r.Right - x - 48 - 60), 34); float a = t.X + 10, w = t.Width - 20, y = t.Y + 17, v = cat.SoundOn ? cat.Volume / 100f : 0;
+        Segments(g, "size", new RectangleF(r.X + 10, r.Y + 11, 210, 42), new[] { L("Small", "Kecil"), L("Medium", "Sedang"), L("Large", "Besar") }, cat.CatSize < 0.5 ? 0 : cat.CatSize < 0.7 ? 1 : 2, i => cat.CatSize = new[] { 0.42f, 0.6f, 0.85f }[i]);
+        float x = r.X + 230; Fill(g, new RectangleF(x, r.Y + 11, 172, 42), 12, Lift);
+        for (int i = 0; i < 4; i++) {                                   // toys
+            string kind = Toy.Kinds[i], id = "toy:" + kind; var o = new RectangleF(x + i * 43, r.Y + 11, 43, 42); bool on = cat.ToyKind == kind; if (on || hover == id) Fill(g, RectangleF.Inflate(o, -4, -4), 9, on ? Sun : Color.FromArgb(84, 80, 96));
+            var q = g.Save(); g.TranslateTransform(o.X + 21.5f, o.Y + 21);
+            if (i == 0) using (var pen = new Pen(on ? Ink : Text2, 2)) { g.DrawEllipse(pen, -8, -8, 16, 16); g.DrawLine(pen, -5.6f, 5.6f, 5.6f, -5.6f); }
+            else if (i == 1) { g.TranslateTransform(-3, 0); g.ScaleTransform(0.46f, 0.46f); Toy.Yarn(g, Wear.Tints[cat.Wear.Tint], 0.4); } else if (i == 2) Toy.Dot(g); else { g.TranslateTransform(0, 9); g.ScaleTransform(0.17f, 0.32f); g.ScaleTransform(1, 0.85f); Toy.Back(g); Toy.Front(g); }
+            g.Restore(q); zones.Add(new Zone { Id = id, R = o, Do = () => cat.PickToy(kind) });
+        }
+        x += 184; Button(g, "sound", new RectangleF(x, r.Y + 11, 42, 42), "", false, () => { cat.SoundOn = !cat.SoundOn; if (cat.SoundOn) cat.Play("meow3"); }); Speaker(g, x + 21, r.Y + 32, cat.SoundOn);
+        var t = new RectangleF(x + 48, r.Y + 15, Math.Max(60, r.Right - x - 48 - (r.Right - x > 215 ? 60 : 8)), 34); float a = t.X + 10, w = t.Width - 20, y = t.Y + 17, v = cat.SoundOn ? cat.Volume / 100f : 0;
         Fill(g, new RectangleF(a, y - 2.5f, w, 5), 2.5f, Lift); if (v > 0.02) Fill(g, new RectangleF(a, y - 2.5f, w * v, 5), 2.5f, Sun);
         using (var b = new SolidBrush(cat.SoundOn ? Sun : Text2)) g.FillEllipse(b, a + w * v - 8, y - 8, 16, 16);
         zones.Add(new Zone { Id = "volume", R = t, Drag = f => cat.SetVolume((int)Math.Round(f * 100), false), Drop = () => { cat.SetVolume(cat.Volume, true); cat.Play("meow3"); }, Nudge = d => cat.SetVolume(cat.Volume + d * 5, true) });
-        Middle(g, (int)Math.Round(v * 100) + "%", new RectangleF(r.Right - 58, r.Y, 50, r.Height), 13, false, Text2);
+        if (r.Right - x > 215) Middle(g, (int)Math.Round(v * 100) + "%", new RectangleF(r.Right - 58, r.Y, 50, r.Height), 13, false, Text2);
     }
     static void Speaker(Graphics g, float x, float y, bool on) {
         using (var b = new SolidBrush(Text1)) using (var pen = new Pen(Text1, 1.8f) { StartCap = LineCap.Round, EndCap = LineCap.Round }) {
