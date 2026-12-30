@@ -1,0 +1,210 @@
+<!DOCTYPE html>
+<html lang="id">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<title>Deskmate Cursor (prototipe)</title>
+<style>
+  html, body { margin: 0; height: 100%; overflow: hidden; background: #f3c84b; font-family: "Segoe UI", system-ui, sans-serif; color: #1c1708; }
+  canvas { position: fixed; inset: 0; width: 100%; height: 100%; touch-action: none; }
+  .hint { position: fixed; left: 24px; bottom: 20px; margin: 0; font-size: 15px; line-height: 1.65; pointer-events: none; }
+  .hint b { font-weight: 600; }
+  .bar { position: fixed; right: 24px; bottom: 24px; display: flex; flex-direction: column; gap: 8px; }
+  button { font: 600 15px "Segoe UI", system-ui, sans-serif; color: #fff; background: #000; border: 0; border-radius: 10px; padding: 11px 18px; cursor: pointer; }
+  button:hover { background: #3b3218; } button:focus-visible { outline: 3px solid #fff; outline-offset: 2px; }
+  body.dark { background: #15161c; color: #e9e9ef; } body.dark button { background: #34363f; }
+</style>
+</head>
+<body>
+<canvas id="c"></canvas>
+<p class="hint"><b>Gerakkan kursor:</b> dia mengejar<br><b>Klik:</b> kaget<br><b>Usap pelan:</b> dielus<br><b>Goyang kencang:</b> pusing<br><b>Scroll:</b> mengejar ekor<br><b>Diam:</b> melambai, lalu tidur</p>
+<div class="bar">
+  <button id="edge" aria-pressed="false">Garis tepi: mati</button>
+  <button id="dark" aria-pressed="false">Latar gelap</button>
+  <button id="mute" aria-pressed="false">Matikan suara</button>
+</div>
+<script src="design/character.js"></script>
+<script src="cat.js"></script>
+<script>
+const cv = document.getElementById("c"), c = cv.getContext("2d"), P = Cat.POSES, SCALE = 0.8, BOX = 460;
+const layer = document.createElement("canvas"), lc = layer.getContext("2d"), tint = document.createElement("canvas"), tc = tint.getContext("2d");
+let W = 0, H = 0, D = 1;
+function fit() {
+  D = devicePixelRatio || 1; W = innerWidth; H = innerHeight; cv.width = W * D; cv.height = H * D; c.setTransform(D, 0, 0, D, 0, 0);
+  layer.width = layer.height = tint.width = tint.height = BOX * D;
+}
+addEventListener("resize", fit); fit();
+
+const mouse = { x: W / 2, y: H / 2, still: 0 };
+const cat = { x: W / 2, y: H * 0.7, vx: 0, vy: 0, yaw: 0, dir: 1, dirTo: 1, pose: P.sit, state: "sit", t: 0, phase: 0, look: { x: 0, y: 0 }, tilt: 0, rot: 0,
+              lift: 0, blink: 0, nextBlink: 2, cool: 3, love: 0, shake: 0, sq: 0, sqv: 0, nextIdle: 4, twitch: 0 };
+const bits = [];
+let muted = false, edge = false, time = 0, lastDx = 0;
+
+const snd = {}; for (const n of ["meow2", "meow3", "purr", "pop"]) { snd[n] = new Audio("sounds/" + n + ".wav"); snd[n].volume = 0.5; }
+function play(n) { if (!muted) { snd[n].currentTime = 0; snd[n].play().catch(() => {}); } }
+function go(state) { cat.state = state; cat.t = 0; }
+function bounce(v) { cat.sqv += v; }                                     // negative squashes, positive stretches
+function pop(kind, n, y) { for (let i = 0; i < n; i++) bits.push({ kind, x: cat.x + (Math.random() - 0.5) * 70, y: cat.y - (y || 165), vx: (Math.random() - 0.5) * 50, vy: -40 - Math.random() * 30, life: 1.3, t: 0 }); }
+function dust() { for (const s of [-1, 1]) for (let i = 0; i < 2; i++) bits.push({ kind: "dust", x: cat.x + s * 26, y: cat.y - 3, vx: s * (60 + i * 50), vy: -18 - i * 16, life: 0.4, t: 0 }); }
+const calm = () => ["sit", "chase", "pet", "wave", "tail"].includes(cat.state);
+
+cv.addEventListener("pointermove", e => {
+  const dx = e.clientX - mouse.x, dy = e.clientY - mouse.y, d = Math.hypot(dx, dy);
+  mouse.x = e.clientX; mouse.y = e.clientY;
+  if (d < 1) return;
+  mouse.still = 0; cat.nextIdle = 4;
+  if (dx * lastDx < 0 && Math.abs(dx) > 25) cat.shake += 1;               // quick changes of direction
+  if (dx) lastDx = dx;
+  if (Math.hypot(mouse.x - cat.x, mouse.y - (cat.y - 90)) < 80 && d < 25) cat.love += d;
+  if (cat.state === "sleep") { go("sit"); bounce(5); play("meow3"); }
+});
+cv.addEventListener("pointerdown", e => {
+  mouse.x = e.clientX; mouse.y = e.clientY; mouse.still = 0; cat.nextIdle = 4;
+  if (cat.state !== "hug" && cat.state !== "leap") { go("startled"); bounce(6); play("meow2"); }
+});
+cv.addEventListener("wheel", e => { mouse.still = 0; if (calm() && cat.state !== "tail" && Math.abs(e.deltaY) > 3) go("tail"); }, { passive: true });
+document.getElementById("mute").onclick = e => {
+  if (!muted) play("pop");
+  muted = !muted; e.target.textContent = muted ? "Nyalakan suara" : "Matikan suara"; e.target.setAttribute("aria-pressed", muted);
+  if (muted) { snd.purr.pause(); go("hug"); bounce(-4); } else { go("sit"); bounce(5); play("meow3"); }
+};
+document.getElementById("edge").onclick = e => { edge = !edge; e.target.textContent = "Garis tepi: " + (edge ? "nyala" : "mati"); e.target.setAttribute("aria-pressed", edge); };
+document.getElementById("dark").onclick = e => { const d = document.body.classList.toggle("dark"); e.target.textContent = d ? "Latar terang" : "Latar gelap"; e.target.setAttribute("aria-pressed", d); };
+
+const clamp = (v, a, b) => Math.max(a, Math.min(b, v));
+const wrap = a => Math.atan2(Math.sin(a), Math.cos(a));
+const ease = (rate, dt) => 1 - Math.exp(-rate * dt);
+
+function update(dt) {
+  time += dt; cat.t += dt; mouse.still += dt; cat.cool -= dt;
+  cat.love = Math.max(0, cat.love - 60 * dt); cat.shake = Math.max(0, cat.shake - 2.5 * dt);
+  // the cat aims for a spot just below the pointer, so the pointer never covers its face
+  const tx = clamp(mouse.x, 90, W - 90), ty = clamp(mouse.y + 150, 185, H - 14);
+  const dx = tx - cat.x, dy = ty - cat.y, dist = Math.hypot(dx, dy);
+
+  if (calm() && cat.shake > 5) { cat.shake = 0; go("dizzy"); }
+  else if (calm() && cat.love > 110 && cat.state !== "pet") { go("pet"); play("purr"); }
+
+  let want = 0;
+  if (cat.state === "sit" || cat.state === "wave") {
+    if (dist > 95) { go("chase"); bounce(3); }
+    else if (cat.state === "wave") { if (cat.t > 1.9) go("sit"); }
+    else if (mouse.still > 11) { go("sleep"); bounce(-4); }
+    else if (mouse.still > cat.nextIdle) { cat.nextIdle = mouse.still + 5; if (Math.random() < 0.65) { go("wave"); bounce(3); } else go("tail"); }
+  } else if (cat.state === "chase") {
+    want = clamp(dist * 2.6, 90, 560);
+    if (dist < 14) { go("sit"); bounce(-4); }
+    else if (cat.cool < 0 && dist > 110 && dist < 240 && mouse.still > 0.25) { go("crouch"); bounce(-3); cat.cool = 7; }
+  } else if (cat.state === "crouch") {
+    if (cat.t > 0.75) { cat.ox = cat.x; cat.oy = cat.y; cat.tx = tx; cat.ty = ty; go("leap"); bounce(7); play("meow3"); }
+  } else if (cat.state === "leap") {
+    const k = Math.min(1, cat.t / 0.46);
+    cat.x = cat.ox + (cat.tx - cat.ox) * k; cat.y = cat.oy + (cat.ty - cat.oy) * k; cat.lift = Math.sin(k * Math.PI) * 62;
+    if (k === 1) { cat.lift = 0; bounce(-9); dust(); go("land"); }
+  } else if (cat.state === "land") { if (cat.t > 0.35) go("sit"); }
+  else if (cat.state === "startled") {
+    const k = Math.min(1, cat.t / 0.5), was = cat.lift; cat.lift = Math.sin(k * Math.PI) * 85;
+    if (k === 1 && was > 1) { cat.lift = 0; bounce(-9); dust(); }
+    if (cat.t > 0.95) go("sit");
+  } else if (cat.state === "pet") {
+    if (Math.random() < dt * 2.5) pop("heart", 1);
+    if (cat.love < 5 && cat.t > 1) go("sit");
+  } else if (cat.state === "tail") { if (dist > 140 && mouse.still < 0.3) go("chase"); else if (cat.t > 1.9) { go(Math.random() < 0.4 ? "dizzy" : "sit"); bounce(-4); } }
+  else if (cat.state === "dizzy") { if (cat.t > 2) go("sit"); }
+  else if (cat.state === "hug") { if (cat.t > 2.4) { go("sit"); bounce(4); } }
+  else if (cat.state === "sleep") { if (Math.random() < dt * 0.7) pop("z", 1, 110); }
+
+  // movement
+  const k = ease(6, dt), n = dist || 1;
+  cat.vx += (dx / n * want - cat.vx) * k; cat.vy += (dy / n * want - cat.vy) * k;
+  if (cat.state === "chase") { cat.x += cat.vx * dt; cat.y += cat.vy * dt; }
+  const sp = Math.hypot(cat.vx, cat.vy), run = sp > 270;
+  cat.phase += dt * (run ? 15 : 6 + sp * 0.03);
+
+  // which side of the cat we see
+  let yaw = cat.yaw;
+  if (cat.state === "chase" && sp > 25) yaw = Math.atan2(cat.vx, cat.vy);
+  else if (cat.state === "tail") yaw = wrap(cat.t * 13);
+  else if (cat.state === "crouch") yaw = Math.sign(dx || 1) * 1.57;
+  else if (cat.state === "sit") yaw = 0;
+  cat.yaw = cat.state === "tail" ? yaw : wrap(cat.yaw + wrap(yaw - cat.yaw) * ease(12, dt));
+  const ay = Math.abs(cat.yaw), hx = mouse.x - cat.x, hy = mouse.y - (cat.y - 105), hd = Math.hypot(hx, hy) || 1;
+  if (ay > 0.38 && ay < 2.65) cat.dirTo = Math.sign(cat.yaw);
+
+  let pose, rate = 14, lean = 0;
+  const view = ay < 0.38 ? "front" : ay < 1.1 ? "quarter" : ay < 2.65 ? "side" : "back";
+  if (cat.state === "chase" || cat.state === "tail") {
+    pose = P[view];
+    if (view === "side") {
+      pose = P.walk; lean = clamp(cat.vy / 560, -0.3, 0.3);
+      if (run) { pose = Cat.mix(P.gather, P.run, (Math.sin(cat.phase) + 1) / 2); rate = 30; }
+    }
+    if (cat.state === "tail") { rate = 34; lean = 0.16; }
+  } else if (cat.state === "sit" || cat.state === "pet") {
+    const turn = Math.abs(hx) > 75; pose = turn ? P.sitTurn : P.sit; if (turn) cat.dirTo = Math.sign(hx);
+  } else pose = { dizzy: P.sit, land: P.side, leap: P.jump }[cat.state] || P[cat.state];
+  if (cat.state === "startled" || cat.state === "leap") rate = 30;
+  if (cat.state === "startled" && cat.t > 0.55) { pose = P.quarter; rate = 18; }
+  cat.pose = Cat.ease(cat.pose, pose, ease(rate, dt));
+  cat.dir += (cat.dirTo - cat.dir) * ease(cat.state === "tail" ? 40 : 22, dt);
+  cat.rot += (lean - cat.rot) * ease(10, dt);
+  cat.view = view; cat.run = run;
+
+  // springy squash and stretch
+  cat.sqv += (-240 * cat.sq - 13 * cat.sqv) * dt; cat.sq = clamp(cat.sq + cat.sqv * dt, -0.34, 0.3);
+
+  const f = Math.min(1, hd / 60) / hd, le = ease(18, dt);
+  cat.look.x += (hx * f - cat.look.x) * le; cat.look.y += (hy * f - cat.look.y) * le;
+  let tilt = { sit: Math.sin(time * 0.8) * 0.09, pet: Math.sin(time * 4) * 0.1, wave: Math.sin(time * 6.5) * 0.06, dizzy: Math.sin(time * 6) * 0.2 }[cat.state] || 0;
+  if (cat.state === "chase") tilt = Math.sin(cat.phase) * 0.05;
+  cat.tilt += (tilt - cat.tilt) * ease(12, dt);
+  if (time > cat.nextBlink) { cat.blink = 1.2; cat.nextBlink = time + 2 + Math.random() * 4; if (Math.random() < 0.5) cat.twitch = 1; }
+  cat.blink = Math.max(0, cat.blink - dt * 7); cat.twitch = Math.max(0, cat.twitch - dt * 3);
+  for (const b of bits) { b.t += dt; b.x += b.vx * dt; b.y += b.vy * dt; }
+  for (let i = bits.length; i--;) if (bits[i].t > bits[i].life) bits.splice(i, 1);
+}
+
+function render() {
+  const sp = Math.hypot(cat.vx, cat.vy), st = cat.state, walking = st === "chase" || st === "tail", face = cat.dirTo;
+  const gait = walking && !(cat.run && cat.view === "side")
+    ? { phase: cat.phase * (st === "tail" ? 2 : 1), step: cat.view === "quarter" ? 13 : 20, up: clamp(6 + sp * 0.05, 8, 20), frontal: cat.view === "front" || cat.view === "back" } : null;
+  // drawn on its own layer because the creases between the legs are cut out of it
+  lc.setTransform(1, 0, 0, 1, 0, 0); lc.clearRect(0, 0, layer.width, layer.height);
+  lc.setTransform(D * SCALE, 0, 0, D * SCALE, BOX * D / 2, BOX * D * 0.86);
+  Cat.draw(lc, {
+    pose: cat.pose, dir: cat.dir, squash: cat.sq, rot: cat.rot, lift: cat.lift, gait, t: time, tilt: cat.tilt,
+    look: { x: cat.look.x * face, y: cat.look.y }, blink: Math.min(1, cat.blink),
+    eyes: { sleep: "closed", pet: "happy", dizzy: "dizzy", hug: "squeeze", wave: "happy" }[st],
+    wag: st === "sleep" ? 0 : Math.sin(time * (st === "crouch" ? 11 : walking ? 7 : 2.2)) * (st === "tail" ? 0.05 : 0.14),
+    breathe: walking ? 0 : Math.sin(time * (st === "sleep" ? 1.7 : 2.8)) * (st === "sleep" ? 2.6 : 1.5),
+    wave: st === "wave" ? cat.t : undefined, wiggle: st === "crouch" ? Math.sin(cat.t * 26) * 4 : 0,
+    twitch: Math.sin(cat.twitch * 18) * cat.twitch * 0.2,
+  });
+  c.clearRect(0, 0, W, H);
+  const x = cat.x - BOX / 2, y = cat.y - BOX * 0.86;
+  if (edge) {
+    tc.globalCompositeOperation = "copy"; tc.drawImage(layer, 0, 0); tc.globalCompositeOperation = "source-in"; tc.fillStyle = "#fff"; tc.fillRect(0, 0, tint.width, tint.height);
+    for (let i = 0; i < 16; i++) c.drawImage(tint, x + Math.cos(i * Math.PI / 8) * 3, y + Math.sin(i * Math.PI / 8) * 3, BOX, BOX);
+  }
+  c.drawImage(layer, x, y, BOX, BOX);
+  const ink = edge || !document.body.classList.contains("dark") ? "#000" : "#fff";
+  if (st === "startled" && cat.t < 0.6) {
+    c.strokeStyle = document.body.classList.contains("dark") ? "#fff" : "#000"; c.lineWidth = 6; c.lineCap = "round"; c.beginPath();
+    for (const a of [-0.45, -0.8, -1.15]) { const ox = cat.x + face * 52, oy = cat.y - 165 - cat.lift; c.moveTo(ox + face * Math.cos(a) * 34, oy + Math.sin(a) * 34); c.lineTo(ox + face * Math.cos(a) * 50, oy + Math.sin(a) * 50); }
+    c.stroke();
+  }
+  for (const b of bits) {
+    c.globalAlpha = 1 - b.t / b.life;
+    if (b.kind === "dust") { c.fillStyle = "#fff"; c.beginPath(); c.arc(b.x, b.y, 4 + b.t * 14, 0, 7); c.fill(); continue; }
+    c.textAlign = "center"; c.font = "800 " + (b.kind === "z" ? 24 + b.t * 12 : 30) + "px 'Segoe UI'";
+    c.fillStyle = b.kind === "heart" ? "#e8344e" : ink; c.fillText(b.kind === "heart" ? "♥" : "z", b.x, b.y);
+  }
+  c.globalAlpha = 1;
+}
+let last = performance.now();
+function frame(now) { update(Math.min(0.033, (now - last) / 1000)); last = now; render(); requestAnimationFrame(frame); }
+requestAnimationFrame(frame);
+</script>
+</body>
+</html>

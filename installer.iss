@@ -1,13 +1,18 @@
 ; Installer Deskmate (Inno Setup 6). Dibuild otomatis oleh build.ps1.
-#define AppName "Deskmate"
-; Versi diambil dari deskmate/__init__.py oleh build.ps1 (/DAppVersion=...)
+#ifndef AppName
+  #define AppName "Deskmate"
+#endif
+#ifndef AppGuid
+  #define AppGuid "7F850BD1-DAB9-464D-AFC3-B012286205E9"
+#endif
+; Versi diambil dari app/Program.cs oleh build.ps1 (/DAppVersion=...)
 #ifndef AppVersion
-  #define AppVersion "2.2.1"
+  #define AppVersion "3.0.0"
 #endif
 #define AppExe "Deskmate.exe"
 
 [Setup]
-AppId={{7F850BD1-DAB9-464D-AFC3-B012286205E9}
+AppId={{{#AppGuid}}
 AppName={#AppName}
 AppVersion={#AppVersion}
 AppPublisher=M-Rifqy
@@ -19,7 +24,7 @@ DisableProgramGroupPage=yes
 DisableDirPage=yes
 OutputDir=dist
 OutputBaseFilename={#AppName}-Setup
-SetupIconFile=build\icon.ico
+SetupIconFile=app\icon.ico
 UninstallDisplayIcon={app}\{#AppExe}
 ; Minta aplikasi ditutup dulu saat update/uninstall
 AppMutex={#AppName}_SingleInstance
@@ -32,7 +37,11 @@ Name: "desktopicon"; Description: "Create a desktop shortcut"
 Name: "startup"; Description: "Start with Windows"
 
 [Files]
-Source: "dist\{#AppName}\*"; DestDir: "{app}"; Flags: recursesubdirs ignoreversion
+Source: "dist\{#AppExe}"; DestDir: "{app}"; Flags: ignoreversion
+
+[InstallDelete]
+; sisa file Python dari Deskmate 1 dan 2
+Type: filesandordirs; Name: "{app}\_internal"
 
 [Icons]
 Name: "{autoprograms}\{#AppName}"; Filename: "{app}\{#AppExe}"

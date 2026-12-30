@@ -1,0 +1,11 @@
+<!DOCTYPE html><html lang="id"><meta charset="utf-8"><title>Lembar desain karakter</title>
+<style>html,body{margin:0;background:transparent}canvas{display:block}</style><canvas id="c" width="1840" height="1160"></canvas>
+<script src="character.js"></script><script>
+const q = new URLSearchParams(location.search), white = q.get("bg") === "white", c = document.getElementById("c").getContext("2d");
+if (white) { c.fillStyle = "#fff"; c.fillRect(0, 0, 1840, 1160); }
+[["front", "1. Depan"], ["quarter", "2. Serong"], ["side", "3. Samping"], ["back", "4. Belakang"], ["sit", "5. Duduk"], ["walk", "6. Berjalan"], ["run", "7. Berlari"], ["jump", "8. Melompat"]].forEach(([p, n], i) => {
+  const x = 230 + (i % 4) * 460, y = 460 + (i >> 2) * 560, l = document.createElement("canvas"); l.width = 460; l.height = 560;
+  const k = l.getContext("2d"); k.translate({ run: 258, front: 212, back: 212, sit: 205, quarter: 250, side: 250, walk: 245, jump: 260 }[p], 460); k.scale(1.36, 1.36); Character.POSES[p](k); c.drawImage(l, x - 230, y - 460);
+  if (white) { c.fillStyle = "#222"; c.font = "600 24px 'Segoe UI'"; c.textAlign = "center"; c.fillText(n, x, y + 62); }
+});
+</script></html>

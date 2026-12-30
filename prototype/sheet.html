@@ -1,0 +1,25 @@
+<!DOCTYPE html>
+<html lang="id"><meta charset="utf-8"><title>Sprite sheet kucing</title>
+<style>html,body{margin:0;background:transparent}canvas{display:block}</style>
+<canvas id="c" width="2000" height="1960"></canvas>
+<script src="design/character.js"></script><script src="cat.js"></script>
+<script>
+// ?bg=white adds a white background and labels.
+const white = new URLSearchParams(location.search).get("bg") === "white", c = document.getElementById("c").getContext("2d"), P = Cat.POSES;
+if (white) { c.fillStyle = "#fff"; c.fillRect(0, 0, 2000, 1960); }
+let i = 0;
+function put(name, draw) {
+  const l = document.createElement("canvas"); l.width = l.height = 400; const k = l.getContext("2d"); k.translate(200, 325); k.scale(1.12, 1.12); draw(k);
+  const x = (i % 5) * 400, y = Math.floor(i / 5) * 390; i++; c.drawImage(l, x, y);
+  if (white) { c.fillStyle = "#222"; c.font = "600 21px 'Segoe UI'"; c.textAlign = "center"; c.fillText(name, x + 200, y + 372); }
+}
+const cat = (name, pose, more) => put(name, k => Cat.draw(k, { pose: P[pose], ...more }));
+const g = (phase, frontal) => ({ gait: { phase, step: 20, up: 15, frontal } });
+cat("Depan", "front"); cat("Serong", "quarter"); cat("Samping", "side"); cat("Belakang", "back"); cat("Duduk", "sit");
+cat("Jalan 1", "walk", g(0.4)); cat("Jalan 2", "walk", g(1.97)); cat("Jalan 3", "walk", g(3.54)); cat("Lari 1", "gather"); cat("Lari 2", "run");
+cat("Mengendap", "crouch"); cat("Melompat", "jump"); cat("Mendarat", "side", { squash: -0.24 }); cat("Kaget", "startled"); cat("Tidur", "sleep", { eyes: "closed" });
+cat("Melambai", "wave", { wave: 0.1, eyes: "happy" }); cat("Peluk kepala", "hug", { eyes: "squeeze" }); cat("Dielus", "sitTurn", { eyes: "happy" }); cat("Pusing", "sit", { eyes: "dizzy", tilt: 0.12 }); cat("Tidur (kiri)", "sleep", { eyes: "closed", dir: -1 });
+cat("Depan tanpa pupil", "front", { eyes: "blank" }); cat("Serong tanpa pupil", "quarter", { eyes: "blank" }); cat("Samping tanpa pupil", "side", { eyes: "blank" });
+const part = (name, rx, ry, fill, line) => put(name, k => { k.beginPath(); k.ellipse(0, -110, rx * 3, ry * 3, 0, 0, 7); k.fillStyle = fill; k.fill(); if (line && white) { k.strokeStyle = "#bbb"; k.stroke(); } });
+part("Bola mata", 21, 26, "#fff", true); part("Pupil", 15.1, 19.8, "#000");
+</script></html>

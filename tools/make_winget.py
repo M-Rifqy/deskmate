@@ -56,15 +56,14 @@ PackageName: Deskmate
 PackageUrl: {REPO_URL}
 License: MIT
 LicenseUrl: {REPO_URL}/blob/main/LICENSE
-ShortDescription: A pixel-art cat that lives on your Windows desktop.
+ShortDescription: A cartoon cat that follows your mouse around the Windows desktop.
 Description: >-
-  Deskmate is a cute pixel-art Ragdoll cat that walks along your taskbar, climbs on your windows,
-  naps when you are away, plays with your cursor, and reminds you to take breaks and drink water.
+  Deskmate is a black cartoon cat that follows your mouse around the desktop. She runs, pounces,
+  naps, and reacts to clicks, scrolling and petting, without getting in the way of your work.
 Tags:
   - desktop-pet
   - cat
-  - pixel-art
-  - pomodoro
+  - cartoon
   - fun
 ReleaseNotesUrl: {REPO_URL}/releases/tag/{tag}
 ManifestType: defaultLocale
