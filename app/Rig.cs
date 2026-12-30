@@ -19,7 +19,7 @@ class Gait { public double Phase, Step, Up; public bool Frontal; }
 
 class Look {                                                            // everything that is layered over a pose for one frame
     public Pose Pose; public double Dir = 1, Squash, Rot, Lift, LookX, LookY, Blink, Wag, Time, Breathe, Tilt, Twitch, Wiggle, Wave = -1;
-    public string Eyes = "open"; public Gait Gait; public bool Edge; public Coat Coat = Coat.All[0]; public Wear Wear; public double Spin, Nod;
+    public string Eyes = "open"; public Gait Gait; public bool Edge; public Coat Coat = Coat.All[0]; public Wear Wear; public double Spin, Nod, Swing;
 }
 
 static class Rig {
@@ -102,6 +102,8 @@ static class Rig {
         Add("hug", Front, "ac", "bd", 0, sb, sh, A(24, -66, 11, 76, -104, 12, 58, -168, 13.5), sn, A(-24, -66, 11, -76, -104, 12, -58, -168, 13.5), st, g0, A(0, -124, 0, 1.03, 0.94, -0.4, 0.4, 0.8));
         Add("roll", Front, "ac", "bd", 0, A(0, -112, 40, -100, 62, -66, 52, -26, 28, -8, 0, -4, -28, -8, -52, -26, -62, -66, -40, -100), A(38, -24, 13, 46, -18, 13, 34, -12, 14), A(34, -52, 12, 42, -38, 12, 24, -30, 14), A(-38, -24, 13, -46, -18, 13, -34, -12, 14), A(-34, -52, 12, -42, -38, 12, -24, -30, 14),
             A(30, -16, 12, 50, -14, 12, 62, -26, 12, 68, -42, 12, 68, -58, 12, 62, -72, 12, 54, -82, 12, 46, -88, 12), g0, A(0, -92, 0, 1, 0.96, -0.3, 0.3, 0.7));
+        Add("held", Front, "ac", "bd", 0, A(0, -96, 24, -88, 36, -62, 42, -34, 28, -14, 0, -9, -28, -14, -42, -34, -36, -62, -24, -88), A(20, -28, 13, 24, -8, 12.5, 24, 10, 13), A(26, -70, 12, 42, -54, 12, 46, -34, 13.5), A(-20, -28, 13, -24, -8, 12.5, -24, 10, 13), A(-26, -70, 12, -42, -54, 12, -46, -34, 13.5),
+            A(18, -22, 11, 34, -6, 11.5, 48, 8, 12, 60, 14, 12.3, 72, 10, 12.6, 78, -2, 13, 74, -14, 13.3, 64, -18, 13.5), g0, A(0, -134, 0, 1, 1, 0.12, -0.12, 0.9));
         Add("wave", Front, "ac", "b", 0, sb, sh, A(20, -66, 12, 66, -80, 12, 98, -122, 14), sn, sm, st, g0, A(-6, -134, -0.16, 1, 1, 0.05, 0.12));
     }
 
@@ -181,6 +183,12 @@ static class Rig {
             else if (s.Eyes == "dizzy") {
                 var pts = new PointF[50]; for (int i = 0; i < 50; i++) { double a = i * 0.3; pts[i] = F(Math.Cos(a + s.Time * 9) * a * 1.3 * rx / 21, Math.Sin(a + s.Time * 9) * a * 1.3); }
                 g.DrawLines(pen, pts);
+            } else if (s.Eyes == "angry") {                             // the same eyes, cut off by a frown
+                foreach (bool pupil in new[] { false, true }) {
+                    double w = pupil ? rx * 0.6 : rx * es, h = pupil ? ry * 0.62 : ry * es; var pts = new PointF[40];
+                    for (int i = 0; i < 40; i++) { double a = i * Math.PI / 20, x = Math.Cos(a) * w, y = Math.Sin(a) * h + (pupil ? 3 : 0); pts[i] = F(x, Math.Max(y, -ry * 0.22 - side * x * 0.5)); }
+                    g.FillPolygon(pupil ? Brushes.Black : Coat.Solid(coat.Eye), pts);
+                }
             } else {
                 g.ScaleTransform(1, (float)Math.Max(0.07, 1 - s.Blink));
                 Oval(g, Coat.Solid(coat.Eye), 0, 0, rx * es, ry * es); Oval(g, Brushes.Black, s.LookX * rx * 0.25, s.LookY * ry * 0.21, rx * 0.72 * ps, ry * 0.76 * ps);
@@ -244,6 +252,7 @@ static class Rig {
 
         var st = g.Save(); g.TranslateTransform(0, (float)-s.Lift);
         if (s.Spin != 0) { g.TranslateTransform(0, -72); Turn(g, s.Spin); g.TranslateTransform(0, 72); }
+        if (s.Swing != 0) { g.TranslateTransform(0, -160); Turn(g, s.Swing); g.TranslateTransform(0, 160); }   // hanging from the pointer
         double flat = Math.Abs(s.Dir) < 0.5 ? (s.Dir < 0 ? -0.5 : 0.5) : s.Dir;
         g.ScaleTransform((float)(flat * (1 - s.Squash * 0.75)), (float)(1 + s.Squash)); Turn(g, s.Rot);
         if (p.Back) face();

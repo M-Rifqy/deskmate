@@ -19,6 +19,7 @@ Pick her coat in the Deskmate window: black, orange tabby, calico, tuxedo, ragdo
 | Stop just out of reach | Sometimes crouches and pounces |
 | Click near her | Jumps in surprise |
 | Scroll near her | Rolls over |
+| Hold Ctrl and drag her | Dangles from your pointer, gets cross if it takes too long, and lands when you let go |
 | Move the pointer gently over her head | Enjoys being petted ♥ |
 | Shake the mouse | Gets dizzy |
 | Mute Windows | Hugs her head |
@@ -41,7 +42,7 @@ All of them are in the Deskmate window and the tray menu, and off until you turn
 
 Windows may show **"Windows protected your PC"** because the app isn't code-signed yet. Click **More info → Run anyway**.
 
-**Coming from Deskmate 2?** Version 3 replaces the pixel cat in place and keeps your reminder, Pomodoro, sound, size and language settings. It doesn't have window climbing, picking her up or multiple cats.
+**Coming from Deskmate 2?** Version 3 replaces the pixel cat in place and keeps your reminder, Pomodoro, sound, size and language settings. It doesn't have window climbing or multiple cats.
 The pixel version is still in [`classic/`](classic/), and its last installer is [v2.2.1](https://github.com/M-Rifqy/deskmate/releases/tag/v2.2.1).
 
 ## Privacy

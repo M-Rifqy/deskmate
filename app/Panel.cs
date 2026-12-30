@@ -190,6 +190,7 @@ class Panel : Form {
         y += 3 * (h + 8) + 6; Words(g, When(shown), x + 2, y, 13, false, Text2); y += 30;
         Toggle(g, "follow", x, y, L("Follow my cursor", "Ikuti kursor saya"), null, cat.Follow, () => cat.Follow = !cat.Follow);
         Toggle(g, "reacts", x, y + 60, L("React to clicks and scrolling", "Bereaksi ke klik dan scroll"), null, cat.React, () => cat.React = !cat.React);
+        Words(g, L("Hold Ctrl and drag her to pick her up.", "Tahan Ctrl lalu tarik kucingnya untuk mengangkatnya."), x + 2, y + 124, 13, false, Text2);
     }
     static Color Pale(Color c) { return Color.FromArgb((c.R + 255) / 2, (c.G + 255) / 2, (c.B + 255) / 2); }
     Bitmap Face(Coat c) {                                               // the head in a circle
