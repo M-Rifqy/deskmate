@@ -4,6 +4,7 @@ using System.Collections.Generic;
 using System.Drawing;
 using System.Drawing.Drawing2D;
 
+class Note { public string State, Text; public double Length; }
 class Bit { public string Kind; public double X, Y, VX, VY, Life, T; }
 
 class Brain {
@@ -15,6 +16,16 @@ class Brain {
     double mx, my, still, lastDx, ox, oy, lx, ly, clickCool, wheelCool; int dirTo = 1; bool run, moved; string view = "front";
     Pose pose = Rig.P["sit"]; readonly List<Bit> bits = new List<Bit>(); readonly Random rnd = new Random();
 
+    // things she has to tell you, one after the other: a speech bubble plus a pose ("break", "drink" or "wave")
+    readonly Queue<Note> notes = new Queue<Note>(); Note note; double noteT; Rectangle room; bool focus; double homeX, homeY;
+    public void Tell(string state, string text, double length) { notes.Enqueue(new Note { State = state, Text = text, Length = length }); }
+    // while you focus she works on her laptop in the corner and leaves the pointer alone
+    public bool Focus {
+        get { return focus; }
+        set { focus = value; if (value) { homeX = Follow && room.Width > 0 ? room.Right - 110 * U : X; homeY = Follow && room.Width > 0 ? room.Bottom - 6 * U : Y; } else if (State == "work") Go("sit"); }
+    }
+    bool Busy { get { return State == "break" || State == "drink" || State == "work"; } }
+
     static double Clamp(double v, double a, double b) { return Math.Max(a, Math.Min(b, v)); }
     static double Wrap(double a) { return Math.Atan2(Math.Sin(a), Math.Cos(a)); }
     static double Ease(double rate, double dt) { return 1 - Math.Exp(-rate * dt); }
@@ -25,7 +36,7 @@ class Brain {
 
     public void Hello() { Go("wave"); sqv += 3; }
     public void Hug() { Go("hug"); sqv -= 4; }
-    public bool Resting { get { return bits.Count == 0 && (State == "sit" || State == "sleep") && Math.Abs(sq) < 0.004 && t > 1 && still > 0.7; } }
+    public bool Resting { get { return bits.Count == 0 && note == null && (State == "sit" || State == "sleep") && Math.Abs(sq) < 0.004 && t > 1 && still > 0.7; } }
 
     // area = usable part of the monitor the pointer is on
     public void Step(double dt, double px, double py, bool click, bool wheel, Rectangle area) {
@@ -42,10 +53,11 @@ class Brain {
         double tx = mx, ty = my + 150 * U;
         if (ty > area.Bottom - 14 * U) tx += (mx < (area.Left + area.Right) / 2.0 ? 1 : -1) * 120 * U * Math.Min(1, (ty - area.Bottom + 14 * U) / (60 * U));
         tx = Clamp(tx, area.Left + 90 * U, area.Right - 90 * U); ty = Clamp(ty, area.Top + 185 * U, area.Bottom - 4 * U);
-        if (!Follow) { tx = X; ty = Y; }
+        room = area;
+        if (focus) { tx = homeX; ty = homeY; } else if (!Follow) { tx = X; ty = Y; }
         double dx = tx - X, dy = ty - Y, dist = Dist(dx, dy);
         love = Math.Max(0, love - 60 * dt); shake = Math.Max(0, shake - 2.5 * dt);
-        bool close = Dist(mx - X, my - (Y - 90 * U)) < 260 * U;
+        bool close = Dist(mx - X, my - (Y - 90 * U)) < 260 * U && !focus && note == null;
 
         if (State == "sleep" && (dist > 150 * U || d >= 1 && close)) { Go("sit"); sqv += 5; Sound("meow3"); }
         if (React && click && close && clickCool < 0 && State != "hug" && State != "leap") { clickCool = 7; still = 0; Go("startled"); sqv += 6; Sound("meow2"); }
@@ -53,16 +65,22 @@ class Brain {
         if (Calm && shake > 5 && close) { shake = 0; Go("dizzy"); }
         else if (Calm && love > 150 && State != "pet") { Go("pet"); Sound("purr"); }
 
+        if (note != null && (noteT += dt) > note.Length) { note = null; if (State == "break" || State == "drink") { Go("sit"); sqv += 3; } }
+        if (note == null && notes.Count > 0 && (Calm || State == "sleep" || State == "work")) { note = notes.Dequeue(); noteT = 0; still = 0; Go(note.State); sqv += 6; Sound("meow3"); }
+        if (note != null) Y += (Math.Max(Y, Math.Min(area.Bottom - 4 * U, area.Top + 275 * U)) - Y) * Ease(8, dt);   // keep the bubble on the screen
+        if (focus && (State == "sit" || State == "pet" || State == "tail" || State == "sleep") && note == null) { if (dist > 20 * U) Go("chase"); else { Go("work"); sqv -= 3; } }
+
         double want = 0;
         if (State == "sit" || State == "wave") {
-            if (dist > 130 * U) { Go("chase"); sqv += 3; }
+            if (note != null) { if (State == "wave" && t > 1.9) Go("sit"); }
+            else if (dist > 130 * U) { Go("chase"); sqv += 3; }
             else if (State == "wave") { if (t > 1.9) Go("sit"); }
             else if (still > 14) { Go("sleep"); sqv -= 4; }
             else if (still > nextIdle) { nextIdle = still + 5; if (rnd.NextDouble() < 0.65) Hello(); else Go("tail"); }
         } else if (State == "chase") {
             want = Clamp(dist * 2.6, 90 * U, 620 * U);
             if (dist < 14 * U) { Go("sit"); sqv -= 4; }
-            else if (cool < 0 && dist > 110 * U && dist < 240 * U && still > 0.25) { Go("crouch"); sqv -= 3; cool = 9; }
+            else if (cool < 0 && !focus && dist > 110 * U && dist < 240 * U && still > 0.25) { Go("crouch"); sqv -= 3; cool = 9; }
         } else if (State == "crouch") {
             if (t > 0.75) { ox = X; oy = Y; lx = tx; ly = ty; Go("leap"); sqv += 7; Sound("meow3"); }
         } else if (State == "leap") {
@@ -85,7 +103,7 @@ class Brain {
 
         double y = yaw;                                                 // which side of the cat we see
         if (State == "chase" && sp > 25) y = Math.Atan2(vx, vy); else if (State == "tail") y = Wrap(t * 13);
-        else if (State == "crouch") y = dx < 0 ? -1.57 : 1.57; else if (State == "sit") y = 0;
+        else if (State == "crouch") y = dx < 0 ? -1.57 : 1.57; else if (State == "sit" || Busy) y = 0;
         yaw = State == "tail" ? y : Wrap(yaw + Wrap(y - yaw) * Ease(12, dt));
         double ay = Math.Abs(yaw), hx = (mx - X) / U, hy = (my - (Y - 105 * U)) / U, hd = Math.Max(1e-6, Dist(hx, hy));
         if (ay > 0.38 && ay < 2.65) dirTo = Math.Sign(yaw);
@@ -96,14 +114,15 @@ class Brain {
             if (view == "side") { to = Rig.P["walk"]; lean = Clamp(vy / U / 560, -0.3, 0.3); if (run) { to = Pose.Mix(Rig.P["gather"], Rig.P["run"], (Math.Sin(phase) + 1) / 2); rate = 30; } }
             if (State == "tail") { rate = 34; lean = 0.16; }
         } else if (State == "sit" || State == "pet") { bool turn = Math.Abs(hx) > 75; to = Rig.P[turn ? "sitTurn" : "sit"]; if (turn) dirTo = Math.Sign(hx); }
-        else to = Rig.P[State == "dizzy" ? "sit" : State == "land" ? "side" : State == "leap" ? "jump" : State];
+        else to = Rig.P[State == "dizzy" || Busy ? "sit" : State == "land" ? "side" : State == "leap" ? "jump" : State];
         if (State == "startled" || State == "leap") rate = 30;
         if (State == "startled" && t > 0.55) { to = Rig.P["quarter"]; rate = 18; }
         pose = Pose.Ease(pose, to, Ease(rate, dt)); dir += (dirTo - dir) * Ease(State == "tail" ? 40 : 22, dt); rot += (lean - rot) * Ease(10, dt);
 
         sqv += (-240 * sq - 13 * sqv) * dt; sq = Clamp(sq + sqv * dt, -0.34, 0.3);   // springy squash and stretch
+        if (Busy) { hx = State == "work" ? Math.Sin(time * 1.3) * 25 : 0; hy = State == "work" ? 70 : State == "drink" ? 60 : 0; hd = Math.Max(1e-6, Dist(hx, hy)); }
         double f = Math.Min(1, hd / 60) / hd, le = Ease(18, dt); lookX += (hx * f - lookX) * le; lookY += (hy * f - lookY) * le;
-        double ti = State == "sit" ? Math.Sin(time * 0.8) * 0.09 : State == "pet" ? Math.Sin(time * 4) * 0.1 : State == "wave" ? Math.Sin(time * 6.5) * 0.06 : State == "dizzy" ? Math.Sin(time * 6) * 0.2 : State == "chase" ? Math.Sin(phase) * 0.05 : 0;
+        double ti = State == "sit" ? Math.Sin(time * 0.8) * 0.09 : State == "pet" ? Math.Sin(time * 4) * 0.1 : State == "wave" ? Math.Sin(time * 6.5) * 0.06 : State == "dizzy" ? Math.Sin(time * 6) * 0.2 : State == "chase" ? Math.Sin(phase) * 0.05 : State == "work" ? Math.Sin(time * 1.3) * 0.05 : State == "break" ? Math.Sin(time * 4) * 0.08 : 0;
         tilt += (ti - tilt) * Ease(12, dt);
         if (time > nextBlink) { blink = 1.2; nextBlink = time + 2 + rnd.NextDouble() * 4; if (rnd.NextDouble() < 0.5) twitch = 1; }
         blink = Math.Max(0, blink - dt * 7); twitch = Math.Max(0, twitch - dt * 3);
@@ -125,6 +144,7 @@ class Brain {
             Breathe = walking ? 0 : Math.Sin(time * (State == "sleep" ? 1.7 : 2.8)) * (State == "sleep" ? 2.6 : 1.5),
             Wave = State == "wave" ? t : -1, Wiggle = State == "crouch" ? Math.Sin(t * 26) * 4 : 0, Twitch = Math.Sin(twitch * 18) * twitch * 0.2,
         });
+        if (Busy) Prop(g);
         g.Restore(mid);
         if (State == "startled" && t < 0.6) using (Pen ink = new Pen(Color.Black, (float)(6 * U)) { StartCap = LineCap.Round, EndCap = LineCap.Round }, rim = new Pen(Color.White, (float)(10 * U)) { StartCap = LineCap.Round, EndCap = LineCap.Round })
             foreach (Pen pen in new[] { rim, ink }) foreach (double a in new[] { -0.45, -0.8, -1.15 }) {
@@ -142,6 +162,55 @@ class Brain {
             }
             g.Restore(q);
         }
+        if (note != null) Bubble(g);
         g.Restore(home);
+    }
+
+    // ---- props, in the same units as the poses ----
+    static GraphicsPath Round(double x, double y, double w, double h, double r) {
+        var p = new GraphicsPath(); float d = (float)r * 2, X = (float)x, Y = (float)y, R = (float)(x + w) - d, B = (float)(y + h) - d;
+        p.AddArc(X, Y, d, d, 180, 90); p.AddArc(R, Y, d, d, 270, 90); p.AddArc(R, B, d, d, 0, 90); p.AddArc(X, B, d, d, 90, 90); p.CloseFigure(); return p;
+    }
+    static void Shape(Graphics g, GraphicsPath p, Color fill) { using (p) using (var b = new SolidBrush(fill)) using (var pen = new Pen(Color.Black, 4) { LineJoin = LineJoin.Round }) { g.FillPath(b, p); g.DrawPath(pen, p); } }
+    static void Paw(Graphics g, double x, double y) { g.FillEllipse(Brushes.White, (float)x - 15.5f, (float)y - 13.5f, 31, 27); g.FillEllipse(Brushes.Black, (float)x - 13, (float)y - 11, 26, 22); }
+    void Prop(Graphics g) {
+        if (State == "work") {                                          // we see the back of the screen; her paws tap beside it
+            Shape(g, Round(-58, -66, 116, 60, 9), Color.FromArgb(226, 228, 234)); Shape(g, Round(-68, -9, 136, 11, 5), Color.FromArgb(196, 200, 209));
+            g.FillEllipse(Brushes.White, -8, -40, 16, 13); foreach (int i in new[] { -1, 0, 1 }) g.FillEllipse(Brushes.White, i * 9 - 3.5f, i == 0 ? -51 : -48, 7, 8);
+            double k = Math.Sin(time * 17); bool typing = Math.Sin(time * 0.9) > -0.6;
+            Paw(g, -72, -10 - (typing ? Math.Max(0, k) * 11 : 0)); Paw(g, 72, -10 - (typing ? Math.Max(0, -k) * 11 : 0)); return;
+        }
+        if (State == "drink") {                                         // the glass goes up for a sip and gets emptier
+            double sip = Math.Max(0, Math.Sin(t * 2.4)), y = -76 - sip * 26, level = Clamp(1 - t / 7, 0.08, 1);
+            var glass = new GraphicsPath(); glass.AddPolygon(new[] { new PointF(-20, (float)y), new PointF(20, (float)y), new PointF(15, (float)y + 52), new PointF(-15, (float)y + 52) });
+            using (var clip = (GraphicsPath)glass.Clone()) {
+                Shape(g, glass, Color.FromArgb(240, 249, 255)); var q = g.Save(); g.SetClip(clip, CombineMode.Intersect);
+                using (var w = new SolidBrush(Color.FromArgb(96, 183, 240))) g.FillRectangle(w, -24, (float)(y + 50 - level * 40), 48, 60); g.Restore(q);
+                using (var pen = new Pen(Color.White, 2.5f)) g.DrawPath(pen, clip);
+            }
+            Paw(g, -21, y + 32); Paw(g, 21, y + 32); return;
+        }
+        double up = Math.Abs(Math.Sin(t * 4)) * 5;                      // break: a sign with a cup of something warm
+        Shape(g, Round(-46, -78 - up, 92, 62, 8), Color.FromArgb(255, 246, 222));
+        using (var pen = new Pen(Color.FromArgb(150, 90, 50), 5) { StartCap = LineCap.Round, EndCap = LineCap.Round }) using (var br = new SolidBrush(Color.FromArgb(150, 90, 50))) {
+            float y = (float)(-50 - up); g.DrawArc(pen, 8, y + 2, 15, 13, -90, 180); using (var cup = Round(-17, y - 1, 30, 24, 6)) g.FillPath(br, cup);
+            pen.Width = 3; foreach (int i in new[] { -8, 4 }) g.DrawBezier(pen, i, y - 7, i - 4, y - 11, i + 4, y - 14, i, y - 18);
+        }
+        Paw(g, -47, -38 - up); Paw(g, 47, -38 - up);
+    }
+
+    void Bubble(Graphics g) {
+        double k = Math.Min(1, noteT * 6), pop = k < 1 ? k * (1.25 - 0.25 * k) : 1; if (note.Length - noteT < 0.15) pop = Math.Max(0.01, (note.Length - noteT) / 0.15); pop = Math.Max(0.01, pop);
+        g.ScaleTransform((float)U, (float)U); g.TextRenderingHint = System.Drawing.Text.TextRenderingHint.AntiAliasGridFit;
+        using (var font = new Font("Segoe UI", (float)Math.Max(21, 14 / U), FontStyle.Bold, GraphicsUnit.Pixel)) {
+            var s = g.MeasureString(note.Text, font); float w = s.Width + 22, h = s.Height + 12, x = -w / 2, y = -218 - h;
+            double left = (room.Left - X) / U + 4, right = (room.Right - X) / U - 4; x = (float)Clamp(Clamp(x, left, Math.Max(left, right - w)), 4 - Box / 2, Box / 2 - w - 4);
+            g.TranslateTransform(0, -205); g.ScaleTransform((float)pop, (float)pop); g.TranslateTransform(0, 205);
+            using (var pen = new Pen(Color.Black, 4) { LineJoin = LineJoin.Round }) using (var p = Round(x, y, w, h, 14)) {
+                var tip = new[] { new PointF(-9, y + h - 2), new PointF(0, y + h + 11), new PointF(9, y + h - 2) };
+                g.DrawPath(pen, p); g.DrawLines(pen, tip); g.FillPath(Brushes.White, p); g.FillPolygon(Brushes.White, tip);
+            }
+            g.DrawString(note.Text, font, Brushes.Black, x + 11, y + 6);
+        }
     }
 }
