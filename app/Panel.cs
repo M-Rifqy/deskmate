@@ -50,12 +50,12 @@ class Panel : Form {
         beat.Interval = pet.Resting || pet.State == "sleep" ? 80 : Form.ActiveForm == this ? 33 : 50;
         double now = clock.Elapsed.TotalSeconds; Live(Math.Min(0.1, now - last)); last = now;
         var s = Stage; Invalidate(new Rectangle((int)(s.X * k), (int)(s.Y * k), (int)(s.Width * k) + 1, (int)(s.Height * k) + 1));
-        string was = sign; sign = cat.Doing + cat.Coat.Id + cat.Wear.Key + (int)cat.Hunger.Full + cat.HungerOn + cat.ToyKind + cat.SoundNote + cat.Follow + cat.React + cat.Climb + cat.Edge + cat.SoundOn + cat.Volume + cat.CatSize + cat.Nap + cat.Timers.Phase + cat.Timers.Left + cat.Status + L("e", "i"); if (was != sign) Invalidate();
+        string was = sign; sign = cat.Doing + cat.Coat.Id + cat.Wear.Key + (int)cat.Hunger.Full + cat.HungerOn + cat.ToyKind + cat.SoundNote + cat.Follow + cat.React + cat.Climb + cat.Vibe + cat.Bite + cat.Edge + cat.SoundOn + cat.Volume + cat.CatSize + cat.Nap + cat.Timers.Phase + cat.Timers.Left + cat.Status + L("e", "i"); if (was != sign) Invalidate();
     }
     public void Live(double dt) {                                       // the preview cat looks at the pointer and can be petted; she stays on her spot
         pet.U = Unit * k; pet.Edge = cat.Edge; pet.Coat = cat.Coat; pet.Wear = cat.Wear; pet.Full = cat.Hunger.Full / 100; pet.Meter = false; pet.X = Foot.X * k; pet.Y = Foot.Y * k; if (workUntil > 0 && clock.Elapsed.TotalSeconds > workUntil) { workUntil = 0; pet.Focus = false; }
         var p = down == null && IsHandleCreated && Visible ? PointToClient(Cursor.Position) : at; var s = Stage;
-        var room = new Rectangle((int)(s.X * k), (int)(s.Y * k), (int)(s.Width * k), (int)(s.Height * k)); int n = (int)Math.Ceiling(dt / 0.034); for (int i = 0; i < n; i++) pet.Step(dt / n, p.X, p.Y, false, i == 0 ? spun : 0, room); spun = 0;
+        var room = new Rectangle((int)(s.X * k), (int)(s.Y * k), (int)(s.Width * k), (int)(s.Height * k)); int n = (int)Math.Ceiling(dt / 0.034); pet.Music = cat.Listening; for (int i = 0; i < n; i++) pet.Step(dt / n, p.X, p.Y, false, i == 0 ? spun : 0, room); spun = 0;
     }
     public void Try(string act) { shown = act; workUntil = act == "work" ? clock.Elapsed.TotalSeconds + 6 : 0; pet.Act(act, act == "drink" ? L("Stay hydrated!", "Jangan lupa minum!") : act == "eat" ? L("Yum!", "Nyam!") : null); Invalidate(); }
 
@@ -141,7 +141,10 @@ class Panel : Form {
 
     void DrawBar(Graphics g) {
         var s = Stage; var r = new RectangleF(s.X, s.Bottom + Gap, s.Width, Bar); Fill(g, r, 16, Card);
-        Segments(g, "size", new RectangleF(r.X + 10, r.Y + 11, 210, 42), new[] { L("Small", "Kecil"), L("Medium", "Sedang"), L("Large", "Besar") }, cat.CatSize < 0.5 ? 0 : cat.CatSize < 0.7 ? 1 : 2, i => cat.CatSize = new[] { 0.42f, 0.6f, 0.85f }[i]);
+        var z = new RectangleF(r.X + 10, r.Y + 11, 210, 42); float zv = (cat.CatSize - CatWindow.Tiny) / (CatWindow.Huge - CatWindow.Tiny), za = z.X + 42, zw = 104, zy = z.Y + 21;   // size: a small cat, a slider, a percentage
+        g.DrawImage(Face(cat.Coat), z.X + 6, z.Y + 11, 22, 22); Fill(g, new RectangleF(za, zy - 2.5f, zw, 5), 2.5f, Lift); if (zv > 0.02) Fill(g, new RectangleF(za, zy - 2.5f, zw * zv, 5), 2.5f, Sun); using (var b = new SolidBrush(Sun)) g.FillEllipse(b, za + zw * zv - 8, zy - 8, 16, 16);
+        Middle(g, (int)Math.Round(cat.CatSize / 0.006f) + "%", new RectangleF(z.Right - 54, z.Y, 50, 42), 13, false, Text2);
+        zones.Add(new Zone { Id = "size", R = new RectangleF(za - 10, z.Y, zw + 20, 42), Drag = f => cat.SetSize((float)(CatWindow.Tiny + f * (CatWindow.Huge - CatWindow.Tiny)), false), Drop = () => cat.CatSize = cat.CatSize, Nudge = d => cat.SetSize(cat.CatSize + d * 0.03f, true) });
         float x = r.X + 230; Fill(g, new RectangleF(x, r.Y + 11, 172, 42), 12, Lift);
         for (int i = 0; i < 4; i++) {                                   // toys
             string kind = Toy.Kinds[i], id = "toy:" + kind; var o = new RectangleF(x + i * 43, r.Y + 11, 43, 42); bool on = cat.ToyKind == kind; if (on || hover == id) Fill(g, RectangleF.Inflate(o, -4, -4), 9, on ? Sun : Color.FromArgb(84, 80, 96));
@@ -169,14 +172,14 @@ class Panel : Form {
         Segments(g, "tab", new RectangleF(x, Gap, Side, 44), names, Array.IndexOf(n, Tab), i => Tab = n[i]);
     }
 
-    static readonly string[] Acts = { "wave", "startled", "pet", "roll", "tail", "crouch", "dizzy", "hug", "sleep", "eat", "drink", "work" };
+    static readonly string[] Acts = { "wave", "startled", "pet", "roll", "vibe", "crouch", "dizzy", "hug", "sleep", "eat", "drink", "work" };
     static string Title(string a) {
-        switch (a) { case "wave": return L("Wave", "Melambai"); case "startled": return L("Surprise", "Kaget"); case "pet": return L("Petting", "Dielus"); case "tail": return L("Tail chase", "Kejar ekor"); case "crouch": return L("Pounce", "Menerkam");
+        switch (a) { case "wave": return L("Wave", "Melambai"); case "startled": return L("Surprise", "Kaget"); case "pet": return L("Petting", "Dielus"); case "vibe": return L("Vibing", "Vibing"); case "crouch": return L("Pounce", "Menerkam");
             case "roll": return L("Roll", "Berguling"); case "sleep": return L("Sleep", "Tidur"); case "eat": return L("Eating", "Makan"); case "dizzy": return L("Dizzy", "Pusing"); case "hug": return L("Mute hug", "Peluk kepala"); case "drink": return L("Water", "Minum"); default: return L("Laptop", "Laptop"); }
     }
     static string When(string a) {
         switch (a) { case "wave": return L("When you leave her alone for a moment.", "Saat kamu diam sebentar."); case "startled": return L("When you click near her.", "Saat kamu klik di dekatnya."); case "pet": return L("When you stroke her gently with the pointer.", "Saat kamu usap pelan dengan kursor.");
-            case "tail": return L("Sometimes, when nothing is happening.", "Kadang, saat sedang tidak ada apa-apa."); case "roll": return L("When you scroll near her. Keep scrolling for more.", "Saat kamu scroll di dekatnya. Terus scroll biar lanjut."); case "sleep": return L("When you leave her alone for a while.", "Saat kamu diam agak lama."); case "eat": return L("When you feed her.", "Saat kamu memberinya makan."); case "crouch": return L("Sometimes, when the pointer stops nearby.", "Kadang, saat kursor berhenti di dekatnya."); case "dizzy": return L("When you shake the pointer fast.", "Saat kursor digoyang kencang.");
+            case "vibe": return L("While music or a video is playing.", "Selama ada lagu atau video yang diputar."); case "roll": return L("When you scroll near her. Keep scrolling for more.", "Saat kamu scroll di dekatnya. Terus scroll biar lanjut."); case "sleep": return L("When you leave her alone for a while.", "Saat kamu diam agak lama."); case "eat": return L("When you feed her.", "Saat kamu memberinya makan."); case "crouch": return L("Sometimes, when the pointer stops nearby.", "Kadang, saat kursor berhenti di dekatnya."); case "dizzy": return L("When you shake the pointer fast.", "Saat kursor digoyang kencang.");
             case "hug": return L("When you mute Windows.", "Saat suara Windows di-mute."); case "drink": return L("When it's time to drink some water.", "Saat waktunya minum."); default: return L("While a Pomodoro is running.", "Selama Pomodoro berjalan."); }
     }
     void Reactions(Graphics g, float x, float y) {
@@ -189,8 +192,9 @@ class Panel : Form {
         }
         y += 3 * (h + 8) + 6; Words(g, When(shown), x + 2, y, 13, false, Text2); y += 30;
         Toggle(g, "follow", x, y, L("Follow my cursor", "Ikuti kursor saya"), null, cat.Follow, () => cat.Follow = !cat.Follow);
-        Toggle(g, "reacts", x, y + 60, L("React to clicks and scrolling", "Bereaksi ke klik dan scroll"), null, cat.React, () => cat.React = !cat.React);
-        Words(g, L("Hold Ctrl and drag her to pick her up.", "Tahan Ctrl lalu tarik kucingnya untuk mengangkatnya."), x + 2, y + 124, 13, false, Text2);
+        Toggle(g, "reacts", x, y + 48, L("React to clicks and scrolling", "Bereaksi ke klik dan scroll"), null, cat.React, () => cat.React = !cat.React);
+        Toggle(g, "vibe", x, y + 96, L("Vibe to music", "Vibing saat ada lagu"), null, cat.Vibe, () => cat.Vibe = !cat.Vibe);
+        Toggle(g, "bite", x, y + 144, L("Steal my cursor when it rests", "Gigit kursor saat mouse diam"), null, cat.Bite, () => cat.Bite = !cat.Bite);
     }
     static Color Pale(Color c) { return Color.FromArgb((c.R + 255) / 2, (c.G + 255) / 2, (c.B + 255) / 2); }
     Bitmap Face(Coat c) {                                               // the head in a circle
@@ -205,7 +209,7 @@ class Panel : Form {
         Bitmap b; string key = a + cat.Coat.Id + cat.Wear.Key; if (thumbs.TryGetValue(key, out b)) return b;
         double u = (a == "startled" ? 0.22 : a == "roll" ? 0.29 : 0.32) * k; int px = (int)(Brain.Box * u); b = new Bitmap(px, px, PixelFormat.Format32bppPArgb); var c = new Brain { X = 500, Y = 500, U = u, Follow = false, Coat = cat.Coat, Wear = cat.Wear }; var room = new Rectangle(0, 0, 1000, 1000);
         for (int i = 0; i < 30; i++) c.Step(1 / 60.0, 500, 500, false, 0, room);
-        c.Act(a, null); int n = a == "startled" ? 5 : a == "crouch" ? 30 : a == "tail" ? 28 : a == "roll" ? 6 : a == "drink" ? 40 : a == "wave" ? 40 : 55; for (int i = 0; i < n; i++) c.Step(1 / 60.0, 500, 500, false, 0, room);
+        c.Act(a, null); int n = a == "startled" ? 5 : a == "crouch" ? 30 : a == "vibe" ? 52 : a == "roll" ? 6 : a == "drink" ? 40 : a == "wave" ? 40 : 55; for (int i = 0; i < n; i++) c.Step(1 / 60.0, 500, 500, false, 0, room);
         using (var q = Graphics.FromImage(b)) c.Paint(q); return thumbs[key] = b;
     }
 
@@ -267,20 +271,21 @@ class Panel : Form {
     }
 
     void Options(Graphics g, float x, float y) {
-        Toggle(g, "auto", x, y, L("Start with Windows", "Mulai saat Windows menyala"), null, cat.AutoStart, () => cat.AutoStart = !cat.AutoStart); y += 60;
-        Toggle(g, "climb", x, y, L("Climb on windows", "Panjat jendela"), null, cat.Climb, () => cat.Climb = !cat.Climb); y += 60;
+        Toggle(g, "auto", x, y, L("Start with Windows", "Mulai saat Windows menyala"), null, cat.AutoStart, () => cat.AutoStart = !cat.AutoStart); y += 50;
+        Toggle(g, "climb", x, y, L("Climb on windows", "Panjat jendela"), null, cat.Climb, () => cat.Climb = !cat.Climb); y += 50;
         Toggle(g, "edge", x, y, L("Outline", "Garis tepi"), L("Easier to see on any wallpaper", "Lebih terlihat di wallpaper apa pun"), cat.Edge, () => cat.Edge = !cat.Edge); y += 76;
         Toggle(g, "hunger", x, y, L("She gets hungry", "Bisa lapar"), L("Full to empty in about 4 hours of use", "Dari kenyang sampai habis sekitar 4 jam"), cat.HungerOn, () => cat.HungerOn = !cat.HungerOn); y += 76;
         Fill(g, new RectangleF(x, y, Side, 60), 14, Card); Words(g, L("Language", "Bahasa"), x + 16, y + 20, 14, false, Text1);
         Segments(g, "lang", new RectangleF(x + Side - 212, y + 9, 200, 42), new[] { "English", "Indonesia" }, L("0", "1") == "1" ? 1 : 0, i => cat.SetLang(i == 1 ? "id" : "en")); y += 68;
         Fill(g, new RectangleF(x, y, Side, 118), 14, Card); Words(g, "Deskmate " + CatWindow.Current, x + 16, y + 14, 14, true, Text1); Words(g, cat.Status ?? L("Updates come from GitHub.", "Update diambil dari GitHub."), x + 16, y + 36, 13, false, Text2);
         Button(g, "update", new RectangleF(x + 16, y + 64, Side - 32, 40), cat.Newer != null ? L("Install ", "Pasang ") + cat.Newer : L("Check for updates", "Cek update"), cat.Newer != null, () => cat.CheckOrInstall());
+        Words(g, L("Hold Ctrl and drag her to pick her up.", "Tahan Ctrl lalu tarik kucingnya untuk mengangkatnya."), x + 2, y + 128, 13, false, Text2);
         Button(g, "quit", new RectangleF(x, H - Gap - 44, Side, 44), L("Quit Deskmate", "Keluar dari Deskmate"), false, () => cat.Close());
     }
 
     // ---- controls ----
     void Toggle(Graphics g, string id, float x, float y, string text, string sub, bool on, Action act) {
-        var r = new RectangleF(x, y, Side, sub == null ? 52 : 68); Fill(g, r, 14, hover == id ? Lift : Card); Words(g, text, x + 16, y + (sub == null ? 16 : 14), 14, false, Text1); if (sub != null) Words(g, sub, x + 16, y + 37, 13, false, Text2);
+        var r = new RectangleF(x, y, Side, sub == null ? 42 : 68); Fill(g, r, 14, hover == id ? Lift : Card); Words(g, text, x + 16, y + (sub == null ? 11 : 14), 14, false, Text1); if (sub != null) Words(g, sub, x + 16, y + 37, 13, false, Text2);
         var s = new RectangleF(r.Right - 62, y + r.Height / 2 - 13, 46, 26); Fill(g, s, 13, on ? Sun : Color.FromArgb(92, 88, 102)); using (var b = new SolidBrush(on ? Ink : Text1)) g.FillEllipse(b, on ? s.Right - 23 : s.X + 3, s.Y + 3, 20, 20);
         zones.Add(new Zone { Id = id, R = r, Do = act });
     }

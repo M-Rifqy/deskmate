@@ -19,7 +19,10 @@ Pick her coat in the Deskmate window: black, orange tabby, calico, tuxedo, ragdo
 | Move the mouse | Walks or runs after it, in any direction, and watches it with her eyes |
 | Stop just out of reach | Sometimes crouches and pounces |
 | Click near her | Jumps in surprise |
-| Scroll near her | Rolls over |
+| Scroll near her | Spins on the spot |
+| Type, or leave the mouse alone | Goes to a corner of the screen, and comes back when the mouse moves |
+| Leave the mouse alone a bit longer | Sometimes bites your cursor, trots around with it and puts it back. Move the mouse to take it back |
+| Play music or a video | Puts on headphones and vibes to the beat |
 | Hold Ctrl and drag her | Dangles from your pointer, gets cross if it takes too long, and lands when you let go |
 | Move the pointer gently over her head | Enjoys being petted ♥ |
 | Shake the mouse | Gets dizzy |
@@ -48,13 +51,13 @@ The pixel version is still in [`classic/`](classic/), and its last installer is 
 
 ## Privacy
 
-Deskmate reads the pointer position, whether a mouse button was pressed or the wheel turned, and whether Windows is muted, how long the computer has been idle, whether Ctrl is held (to pick her up), and where windows are on the screen (to climb them), but not their titles or contents. None of it is recorded or sent.
+Deskmate reads the pointer position, whether a mouse button was pressed or the wheel turned, whether something was typed (not which keys), how loud the speakers are (not the sound itself), and whether Windows is muted, how long the computer has been idle, whether Ctrl is held (to pick her up), and where windows are on the screen (to climb them), but not their titles or contents. None of it is recorded or sent.
 It goes online only when you click **Check for updates**. Settings are kept in `%APPDATA%\Deskmate`.
 
 ## For developers
 
 ```
-app/         the Windows app (C#, no dependencies): Rig.cs draws, Coats.cs has the colours, Wear.cs the accessories, Sounds.cs your own sounds, Toys.cs the toys, Roofs.cs finds windows to climb, Brain.cs decides, Program.cs is the desktop cat and tray menu, Panel.cs is the Deskmate window, Reminders.cs is the timers, Updates.cs installs updates
+app/         the Windows app (C#, no dependencies): Rig.cs draws, Coats.cs has the colours, Wear.cs the accessories, Sounds.cs your own sounds, Toys.cs the toys, Roofs.cs finds windows to climb, Music.cs notices music, Brain.cs decides, Program.cs is the desktop cat and tray menu, Panel.cs is the Deskmate window, Reminders.cs is the timers, Updates.cs installs updates
 sounds/      cat sounds, built into the exe
 prototype/   the browser version the app was ported from, and the pose sheets
 classic/     Deskmate 1 and 2, the pixel cat (Python)

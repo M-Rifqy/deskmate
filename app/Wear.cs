@@ -36,6 +36,10 @@ class Wear {
     // a, b = the two eyes: x, y, half width, half height (width under 3 = not visible)
     public void Over(Graphics g, Pen edge, double turn, double[] a, double[] b) {
         double x = turn * 0.35;
+        if (Head == "phones") {                                         // only while she listens to music
+            var band = new GraphicsPath(); band.AddArc((float)(x * 0.5 - 60), -72, 120, 110, 188, 164); using (band) using (var pen = new Pen(edge == null ? Dark : edge.Color, edge == null ? 9 : 9 + edge.Width)) g.DrawPath(pen, band);
+            foreach (int d in new[] { -1, 1 }) { double cx = x * 0.5 + d * 59; Put(g, edge, Main, Oval(cx, -12, 13, 20)); if (edge == null) Put(g, null, Deep, Oval(cx + d * 4, -12, 6, 12)); }
+        }
         if (Head == "party") { Put(g, edge, Main, Poly(x - 25, -48, x + 25, -48, x + 3, -112)); if (edge == null) { Put(g, null, Snow, Poly(x - 19.5, -64, x + 20, -60, x + 16.5, -71, x - 16, -74)); Put(g, null, Snow, Poly(x - 11, -87, x + 11.8, -84, x + 9, -93, x - 7.7, -96)); } Put(g, edge, Gold, Oval(x + 3, -112, 8.5, 8.5)); }
         else if (Head == "crown") { Put(g, edge, Gold, Poly(x - 29, -48, x - 34, -88, x - 16, -70, x, -96, x + 16, -70, x + 34, -88, x + 29, -48)); if (edge == null) { Put(g, null, Main, Oval(x, -60, 6, 6)); Put(g, null, Main, Oval(x - 18, -58, 4, 4)); Put(g, null, Main, Oval(x + 18, -58, 4, 4)); } }
         else if (Head == "bow") Tie(g, edge, Main, Deep, x + 34, -56, 19, 18);
