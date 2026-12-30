@@ -10,7 +10,7 @@ class Bit { public string Kind; public double X, Y, VX, VY, Life, T; }
 class Brain {
     public const double Box = 460, Ground = 0.86;                       // drawing area around the cat, in units of U pixels
     public double X, Y, U = 1; public string State = "sit";
-    public bool Follow = true, React = true, Edge;
+    public bool Follow = true, React = true, Edge; public Coat Coat = Coat.All[0];
     public Action<string> Sound = n => { };
     double t, time, vx, vy, yaw, dir = 1, phase, lookX, lookY, tilt, rot, lift, blink, nextBlink = 2, cool = 3, love, shake, sq, sqv, nextIdle = 4, twitch;
     double mx, my, still, lastDx, ox, oy, lx, ly, clickCool, wheelCool; int dirTo = 1; bool run, moved; string view = "front";
@@ -146,7 +146,7 @@ class Brain {
         double sp = Dist(vx, vy) / U; bool walking = State == "chase" || State == "tail";
         var home = g.Save(); g.TranslateTransform((float)(Box * U / 2), (float)(Box * U * Ground)); var mid = g.Save(); g.ScaleTransform((float)(0.8 * U), (float)(0.8 * U));
         Rig.Draw(g, new Look {
-            Pose = pose, Dir = dir, Squash = sq, Rot = rot, Lift = lift, Time = time, Tilt = tilt, LookX = lookX * dirTo, LookY = lookY, Blink = Math.Min(1, blink), Edge = Edge,
+            Pose = pose, Dir = dir, Squash = sq, Rot = rot, Lift = lift, Time = time, Tilt = tilt, LookX = lookX * dirTo, LookY = lookY, Blink = Math.Min(1, blink), Edge = Edge, Coat = Coat,
             Eyes = State == "sleep" ? "closed" : State == "pet" || State == "wave" ? "happy" : State == "dizzy" ? "dizzy" : State == "hug" ? "squeeze" : "open",
             Gait = walking && !(run && view == "side") ? new Gait { Phase = phase * (State == "tail" ? 2 : 1), Step = view == "quarter" ? 13 : 20, Up = Clamp(6 + sp * 0.05, 8, 20), Frontal = view == "front" || view == "back" } : null,
             Wag = State == "sleep" ? 0 : Math.Sin(time * (State == "crouch" ? 11 : walking ? 7 : 2.2)) * (State == "tail" ? 0.05 : 0.14),
@@ -181,7 +181,7 @@ class Brain {
         p.AddArc(X, Y, d, d, 180, 90); p.AddArc(R, Y, d, d, 270, 90); p.AddArc(R, B, d, d, 0, 90); p.AddArc(X, B, d, d, 90, 90); p.CloseFigure(); return p;
     }
     static void Shape(Graphics g, GraphicsPath p, Color fill) { using (p) using (var b = new SolidBrush(fill)) using (var pen = new Pen(Color.Black, 4) { LineJoin = LineJoin.Round }) { g.FillPath(b, p); g.DrawPath(pen, p); } }
-    static void Paw(Graphics g, double x, double y) { g.FillEllipse(Brushes.White, (float)x - 15.5f, (float)y - 13.5f, 31, 27); g.FillEllipse(Brushes.Black, (float)x - 13, (float)y - 11, 26, 22); }
+    void Paw(Graphics g, double x, double y) { g.FillEllipse(Coat.Solid(Coat.Edge), (float)x - 15.5f, (float)y - 13.5f, 31, 27); g.FillEllipse(Coat.Solid(Coat.Paw), (float)x - 13, (float)y - 11, 26, 22); }
     void Prop(Graphics g) {
         if (State == "work") {                                          // we see the back of the screen; her paws tap beside it
             Shape(g, Round(-58, -66, 116, 60, 9), Color.FromArgb(226, 228, 234)); Shape(g, Round(-68, -9, 136, 11, 5), Color.FromArgb(196, 200, 209));

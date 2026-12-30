@@ -87,7 +87,7 @@ class CatWindow : Form {
             var b = new byte[s.Length]; s.Read(b, 0, b.Length);
             wavs[n] = b;
         }
-        brain.Sound = Play; volume = Settings.Minutes("volume", 50, 0, 100); brain.Follow = Settings.On("follow", true); brain.React = Settings.On("react", true); brain.Edge = Settings.On("edge", false); sound = Settings.On("sound", Settings.Old("sound", "false") == "true");
+        brain.Sound = Play; brain.Coat = Coat.Find(Settings.Get("coat", "black")); volume = Settings.Minutes("volume", 50, 0, 100); brain.Follow = Settings.On("follow", true); brain.React = Settings.On("react", true); brain.Edge = Settings.On("edge", false); sound = Settings.On("sound", Settings.Old("sound", "false") == "true");
         timers.BreakEvery = Settings.Minutes("break_every", 0, 0, 600); timers.WaterEvery = Settings.Minutes("water_every", 0, 0, 600); timers.FocusMin = Settings.Minutes("pomodoro_focus", 25, 1, 180); timers.RestMin = Settings.Minutes("pomodoro_break", 5, 1, 180);
         if (Trace != null) { timers.BreakEvery = 4; timers.WaterEvery = 3; timers.FocusMin = 3; timers.RestMin = 1; }
         float z; if (float.TryParse(Settings.Get("size", Settings.Old("size", "") == "Small" ? "0.42" : Settings.Old("size", "") == "Large" ? "0.85" : "0.6"), NumberStyles.Float, CultureInfo.InvariantCulture, out z) && z >= 0.3f && z <= 1.5f) size = z;
@@ -131,6 +131,7 @@ class CatWindow : Form {
     public bool Follow { get { return brain.Follow; } set { lock (gate) brain.Follow = value; Settings.Set("follow", Bit(value)); } }
     public bool React { get { return brain.React; } set { lock (gate) brain.React = value; Settings.Set("react", Bit(value)); } }
     public bool Edge { get { return brain.Edge; } set { lock (gate) brain.Edge = value; Settings.Set("edge", Bit(value)); } }
+    public Coat Coat { get { return brain.Coat; } set { lock (gate) brain.Coat = value; Settings.Set("coat", value.Id); } }
     public bool Nap { get { return brain.Nap; } set { if (value && timers.Phase != null) StopPomodoro(); lock (gate) brain.Nap = value; } }
     public bool SoundOn { get { return sound; } set { sound = value; Settings.Set("sound", Bit(value)); if (value && volume == 0) SetVolume(50, true); } }
     public int Volume { get { return volume; } }
@@ -255,7 +256,7 @@ class CatWindow : Form {
         Check(m, L("Follow my cursor", "Ikuti kursor saya"), brain.Follow, b => Follow = b);
         Check(m, L("React to clicks and scrolling", "Bereaksi ke klik dan scroll"), brain.React, b => React = b);
         Check(m, L("Sounds", "Suara"), sound, b => { SoundOn = b; if (b) Play("meow3"); });
-        Check(m, L("White outline", "Garis tepi putih"), brain.Edge, b => Edge = b);
+        Check(m, L("Outline", "Garis tepi"), brain.Edge, b => Edge = b);
         m.Add(new ToolStripSeparator());
         var pomo = new ToolStripMenuItem(timers.Phase == null ? L("Start Pomodoro", "Mulai Pomodoro") : L("Stop Pomodoro", "Hentikan Pomodoro") + " (" + timers.Left + ")"); pomo.Click += delegate { if (timers.Phase == null) StartPomodoro(); else StopPomodoro(); }; m.Add(pomo);
         var len = new ToolStripMenuItem(L("Pomodoro length", "Durasi Pomodoro")); m.Add(len); var pairs = new List<int[]> { new[] { 15, 3 }, new[] { 25, 5 }, new[] { 50, 10 } };
@@ -271,6 +272,8 @@ class CatWindow : Form {
         foreach (var p in new[] { new { N = L("Small", "Kecil"), V = 0.42f }, new { N = L("Medium", "Sedang"), V = 0.6f }, new { N = L("Large", "Besar"), V = 0.85f } }) {
             float v = p.V; var it = new ToolStripMenuItem(p.N) { Checked = Math.Abs(size - v) < 0.01 }; it.Click += delegate { CatSize = v; }; sub.DropDownItems.Add(it);
         }
+        var coats = new ToolStripMenuItem(L("Colour", "Warna")); m.Add(coats);
+        foreach (var c in Coat.All) { var pick = c; var it = new ToolStripMenuItem(L(c.En, c.In)) { Checked = Coat == c }; it.Click += delegate { Coat = pick; }; coats.DropDownItems.Add(it); }
         var lang = new ToolStripMenuItem("Language / Bahasa"); m.Add(lang);
         foreach (var c in new[] { "en", "id" }) { string code = c; var it = new ToolStripMenuItem(c == "en" ? "English" : "Indonesia") { Checked = L("en", "id") == c }; it.Click += delegate { SetLang(code); }; lang.DropDownItems.Add(it); }
         m.Add(new ToolStripSeparator());
@@ -331,12 +334,25 @@ static class Program {
             c.Focus = true; c.Tell("wave", "Waktunya fokus! 25 menit", 4); show(0.9); run(8); mx = 100; my = 100; show(0.31); if (c.State != "work") seen.Add("LEFT WORK"); c.Focus = false; run(3); if (c.State == "work") seen.Add("STUCK AT WORK");
             sheet.Save(Path.Combine(dir, "selftest-reminders.png"), ImageFormat.Png);
         }
+        string coats = "";
+        using (var sheet = new Bitmap(10 * 170, Coat.All.Length * 170)) using (var sg = Graphics.FromImage(sheet)) using (var f = new Bitmap(px, px, PixelFormat.Format32bppPArgb)) using (var fg = Graphics.FromImage(f)) {
+            int r = 0; foreach (var coat in Coat.All) {                 // every coat in ten poses
+                using (var bg = new SolidBrush(coat.Stage)) sg.FillRectangle(bg, 0, r * 170, 1700, 170); int i = 0; double spent = 0;
+                foreach (var act in new[] { "sit", "side", "run", "back", "wave", "startled", "sleep", "hug", "drink", "work" }) {
+                    bool go = act == "side" || act == "run" || act == "back"; var c = new Brain { X = 600, Y = act == "back" ? 600 : 400, U = 0.75, Coat = coat, Follow = go, Edge = act == "wave" }; if (!go) c.Act(act, null);
+                    for (int j = 0; j < (act == "startled" ? 14 : act == "side" ? 9 : act == "run" ? 40 : 30); j++) c.Step(1 / 60.0, act == "side" ? 820 : go && act == "run" ? 1200 : 600, act == "back" ? 60 : 260, false, false, area);
+                    var w = Stopwatch.StartNew(); c.Paint(fg); fg.Flush(); spent += w.Elapsed.TotalMilliseconds; sg.DrawImage(f, i++ * 170 - 45, r * 170 - 75, 260, 260);
+                }
+                coats += coat.Id + " " + (spent / 10).ToString("0.0", CultureInfo.InvariantCulture) + " ms, "; r++;
+            }
+            sheet.Save(Path.Combine(dir, "selftest-coats.png"), ImageFormat.Png);
+        }
         string timing = ""; { var q = new Reminders { BreakEvery = 10, WaterEvery = 15 }; Action<int, double> pass = (min, idle) => { for (int i = 1; i <= min * 60; i++) foreach (var e in q.Tick(1, idle)) timing += e + "@" + i / 60 + " "; timing += "| "; };
             pass(30, 0); pass(9, 0); pass(6, 400); pass(9, 0); q.Start(); pass(31, 0); }
         bool timed = timing == "break@10 water@15 break@20 break@30 water@30 | | | | water@6 water@21 rest@25 focus@30 | ";
         var need = new[] { "work", "break", "drink",  "chase", "sit", "startled", "pet", "tail", "dizzy", "hug", "sleep", "wave", "crouch", "leap", "land" }; var miss = new List<string>(); foreach (var n in need) if (!seen.Contains(n)) miss.Add(n);
         bool sane = !double.IsNaN(b.X) && !double.IsNaN(b.Y) && b.X > 0 && b.X < 1280 && b.Y > 0 && b.Y <= 680 && timed && !seen.Contains("LEFT WORK") && !seen.Contains("STUCK AT WORK");
-        File.WriteAllText(Path.Combine(dir, "selftest.txt"), "missing: " + string.Join(", ", miss) + "\r\ntimers " + (timed ? "ok" : "WRONG") + ": " + timing + "\r\nchecks ok: " + sane + "\r\nms per drawn frame: " + (ms / frames).ToString("0.00", CultureInfo.InvariantCulture) + "\r\nWindows mute reads as: " + (CatWindow.ReadMute().HasValue ? CatWindow.ReadMute().ToString() : "unavailable") + "\r\nseen: " + string.Join(", ", seen));
+        File.WriteAllText(Path.Combine(dir, "selftest.txt"), "missing: " + string.Join(", ", miss) + "\r\ntimers " + (timed ? "ok" : "WRONG") + ": " + timing + "\r\nchecks ok: " + sane + "\r\nms per drawn frame: " + (ms / frames).ToString("0.00", CultureInfo.InvariantCulture) + "\r\ncoats: " + coats + "\r\nWindows mute reads as: " + (CatWindow.ReadMute().HasValue ? CatWindow.ReadMute().ToString() : "unavailable") + "\r\nseen: " + string.Join(", ", seen));
         return miss.Count == 0 && sane ? 0 : 1;
     }
     static int press;

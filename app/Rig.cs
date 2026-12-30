@@ -19,7 +19,7 @@ class Gait { public double Phase, Step, Up; public bool Frontal; }
 
 class Look {                                                            // everything that is layered over a pose for one frame
     public Pose Pose; public double Dir = 1, Squash, Rot, Lift, LookX, LookY, Blink, Wag, Time, Breathe, Tilt, Twitch, Wiggle, Wave = -1;
-    public string Eyes = "open"; public Gait Gait; public bool Edge;
+    public string Eyes = "open"; public Gait Gait; public bool Edge; public Coat Coat = Coat.All[0];
 }
 
 static class Rig {
@@ -105,24 +105,26 @@ static class Rig {
 
     // ---- shapes ----
     static bool outline;                                                // first pass of the optional white edge: strokes only
+    static Coat coat;                                                   // the coat being drawn
     static readonly Pen EdgePen = new Pen(Color.White, 8.5f) { LineJoin = LineJoin.Round };
     static readonly Brush Clear = new SolidBrush(Color.Transparent);
     static PointF F(double x, double y) { return new PointF((float)x, (float)y); }
     static void Turn(Graphics g, double rad) { g.RotateTransform((float)(rad * 180 / Math.PI)); }
-    static void Ink(Graphics g, GraphicsPath p) { if (outline) g.DrawPath(EdgePen, p); else g.FillPath(Brushes.Black, p); }
+    static void Ink(Graphics g, GraphicsPath p, Brush b) { if (outline) g.DrawPath(EdgePen, p); else g.FillPath(b, p); }
 
-    static void Blob(Graphics g, double[] v) {
+    static void Blob(Graphics g, double[] v, Brush fill) {
         int n = v.Length / 2; const double k = 0.17;
         using (var path = new GraphicsPath(FillMode.Winding)) {
             for (int i = 0; i < n; i++) {
                 int a = (i + n - 1) % n * 2, b = i * 2, d = (i + 1) % n * 2, e = (i + 2) % n * 2;
                 path.AddBezier(F(v[b], v[b + 1]), F(v[b] + (v[d] - v[a]) * k, v[b + 1] + (v[d + 1] - v[a + 1]) * k), F(v[d] - (v[e] - v[b]) * k, v[d + 1] - (v[e + 1] - v[b + 1]) * k), F(v[d], v[d + 1]));
             }
-            path.CloseFigure(); Ink(g, path);
+            path.CloseFigure(); Ink(g, path, fill);
         }
     }
 
-    static void Tube(Graphics g, double[] v, double gap, double crease) {
+    // tip = second colour from tipAt (0..1 along the tube) to the end; ring = coloured bands
+    static void Tube(Graphics g, double[] v, double gap, double crease, Color fill, Color tip, double tipAt, Color ring) {
         int n = v.Length / 3, m = (n - 1) * 10 + 1; var s = new double[m, 3];
         for (int i = 0, o = 0; i < n - 1; i++) for (int j = 0; j < 10; j++, o++) {
             double t = j / 10.0; int a = Math.Max(0, i - 1) * 3, b = i * 3, d = (i + 1) * 3, e = Math.Min(n - 1, i + 2) * 3;
@@ -136,16 +138,20 @@ static class Rig {
             }
             g.CompositingMode = CompositingMode.SourceCopy; g.FillPath(Clear, cut); g.CompositingMode = CompositingMode.SourceOver;
         }
-        const int C = 9; var pts = new PointF[m * 2 + C * 2]; double ang = 0, a0 = 0; int at = m;
-        for (int i = 0; i < m; i++) {
-            int q = Math.Min(i + 1, m - 1), o = Math.Max(i - 1, 0); ang = Math.Atan2(s[q, 1] - s[o, 1], s[q, 0] - s[o, 0]); if (i == 0) a0 = ang;
-            double nx = -Math.Sin(ang) * s[i, 2], ny = Math.Cos(ang) * s[i, 2]; pts[i] = F(s[i, 0] + nx, s[i, 1] + ny); pts[m + C + m - 1 - i] = F(s[i, 0] - nx, s[i, 1] - ny);
+        Strip(g, s, 0, m - 1, true, true, fill); if (outline) return;
+        if (!ring.IsEmpty) for (int i = 1; i < 5; i++) { int c = (int)(m * (i * 0.2 + 0.04)); Strip(g, s, c, c + (int)(m * 0.08), false, false, ring); }
+        if (tipAt < 1) Strip(g, s, (int)(m * tipAt), m - 1, true, true, tip);
+    }
+    static void Strip(Graphics g, double[,] s, int from, int to, bool capA, bool capB, Color fill) {
+        const int C = 9; int m = to - from + 1, last = s.GetLength(0) - 1; var pts = new List<PointF>(); var back = new List<PointF>(); double ang = 0, a0 = 0;
+        for (int i = from; i <= to; i++) {
+            int q = Math.Min(i + 1, last), o = Math.Max(i - 1, 0); ang = Math.Atan2(s[q, 1] - s[o, 1], s[q, 0] - s[o, 0]); if (i == from) a0 = ang;
+            double nx = -Math.Sin(ang) * s[i, 2], ny = Math.Cos(ang) * s[i, 2]; pts.Add(F(s[i, 0] + nx, s[i, 1] + ny)); back.Add(F(s[i, 0] - nx, s[i, 1] - ny));
         }
-        for (int i = 0; i < C; i++) {
-            double w = ang + Math.PI / 2 - Math.PI * (i + 1) / (C + 1); pts[at + i] = F(s[m - 1, 0] + Math.Cos(w) * s[m - 1, 2], s[m - 1, 1] + Math.Sin(w) * s[m - 1, 2]);
-            w = a0 - Math.PI / 2 - Math.PI * (i + 1) / (C + 1); pts[m * 2 + C + i] = F(s[0, 0] + Math.Cos(w) * s[0, 2], s[0, 1] + Math.Sin(w) * s[0, 2]);
-        }
-        using (var path = new GraphicsPath(FillMode.Winding)) { path.AddPolygon(pts); Ink(g, path); }
+        if (capB) for (int i = 0; i < C; i++) { double w = ang + Math.PI / 2 - Math.PI * (i + 1) / (C + 1); pts.Add(F(s[to, 0] + Math.Cos(w) * s[to, 2], s[to, 1] + Math.Sin(w) * s[to, 2])); }
+        back.Reverse(); pts.AddRange(back);
+        if (capA) for (int i = 0; i < C; i++) { double w = a0 - Math.PI / 2 - Math.PI * (i + 1) / (C + 1); pts.Add(F(s[from, 0] + Math.Cos(w) * s[from, 2], s[from, 1] + Math.Sin(w) * s[from, 2])); }
+        using (var path = new GraphicsPath(FillMode.Winding)) { path.AddPolygon(pts.ToArray()); Ink(g, path, Coat.Solid(fill)); }
     }
 
     static GraphicsPath EarPath(double w, double h, double r) {
@@ -155,18 +161,18 @@ static class Rig {
         p.AddBezier(a, F(a.X + (q.X - a.X) * 2 / 3, a.Y + (q.Y - a.Y) * 2 / 3), F(b.X + (q.X - b.X) * 2 / 3, b.Y + (q.Y - b.Y) * 2 / 3), b);
         p.AddBezier(b, F(w * 0.62, -h * 0.72), F(w * 1.05, -h * 0.28), F(w, 14)); p.CloseFigure(); return p;
     }
-    static void Ear(Graphics g, double x, double y, double rot, double w, double h, double inner) {
+    static void Ear(Graphics g, double x, double y, double rot, double w, double h, double inner, Color fill) {
         var st = g.Save(); g.TranslateTransform((float)x, (float)y); Turn(g, rot); w *= 1.12; h *= 0.84;
-        using (var p = EarPath(w, h, 11)) Ink(g, p);
+        using (var p = EarPath(w, h, 11)) Ink(g, p, Coat.Solid(fill));
         double m = Math.Abs(inner);
-        if (m > 0.1 && !outline) { g.TranslateTransform((float)(inner * w * 0.14), (float)(-h * 0.1)); using (var p = EarPath(w * 0.42 * m, h * 0.58 * m, 3 * m)) g.FillPath(Brushes.White, p); }
+        if (m > 0.1 && !outline) { g.TranslateTransform((float)(inner * w * 0.14), (float)(-h * 0.1)); using (var p = EarPath(w * 0.42 * m, h * 0.58 * m, 3 * m)) g.FillPath(Coat.Solid(coat.Inner), p); }
         g.Restore(st);
     }
 
     static void Eye(Graphics g, Look s, double[] n, int o, double es, double ps, int side) {
         double rx = n[o + 2], ry = n[o + 3]; if (rx < 3 || outline) return;
         var st = g.Save(); g.TranslateTransform((float)n[o], (float)n[o + 1]); Turn(g, n[o + 4]);
-        using (var pen = new Pen(Color.White, s.Eyes == "dizzy" ? 3.4f : 5f) { StartCap = LineCap.Round, EndCap = LineCap.Round, LineJoin = LineJoin.Round }) {
+        using (var pen = new Pen(coat.Line, s.Eyes == "dizzy" ? 3.4f : 5f) { StartCap = LineCap.Round, EndCap = LineCap.Round, LineJoin = LineJoin.Round }) {
             if (s.Eyes == "closed") g.DrawBezier(pen, F(-rx * 0.8, 1), F(-rx * 0.27, 10.3), F(rx * 0.27, 10.3), F(rx * 0.8, 1));
             else if (s.Eyes == "happy") g.DrawBezier(pen, F(-rx * 0.8, 7), F(-rx * 0.27, -9), F(rx * 0.27, -9), F(rx * 0.8, 7));
             else if (s.Eyes == "squeeze") g.DrawLines(pen, new[] { F(side * rx * 0.7, -11), F(-side * rx * 0.6, 0), F(side * rx * 0.7, 11) });
@@ -175,7 +181,7 @@ static class Rig {
                 g.DrawLines(pen, pts);
             } else {
                 g.ScaleTransform(1, (float)Math.Max(0.07, 1 - s.Blink));
-                Oval(g, Brushes.White, 0, 0, rx * es, ry * es); Oval(g, Brushes.Black, s.LookX * rx * 0.25, s.LookY * ry * 0.21, rx * 0.72 * ps, ry * 0.76 * ps);
+                Oval(g, Coat.Solid(coat.Eye), 0, 0, rx * es, ry * es); Oval(g, Brushes.Black, s.LookX * rx * 0.25, s.LookY * ry * 0.21, rx * 0.72 * ps, ry * 0.76 * ps);
             }
         }
         g.Restore(st);
@@ -190,19 +196,19 @@ static class Rig {
         }
         return v;
     }
-    static void Head(Graphics g, Look s, double[] n, double dx, double dy) {
+    static void Head(Graphics g, Look s, double[] n, double dx, double dy, bool back) {
         int h = HEAD, v = VW; var st = g.Save();
         g.TranslateTransform((float)(n[h] + dx), (float)(n[h + 1] + dy)); Turn(g, n[h + 2] + s.Tilt); g.ScaleTransform((float)(n[h + 3] * 1.1), (float)(n[h + 4] * 1.1));
-        Ear(g, n[v + 6], n[v + 7], n[v + 8] + n[h + 6] + s.Twitch, n[v + 9], n[v + 10] * n[h + 7], n[v + 11]);
-        Ear(g, n[v], n[v + 1], n[v + 2] + n[h + 5], n[v + 3], n[v + 4] * n[h + 7], n[v + 5]);
-        Blob(g, Skull(n[v + 22]));
+        Ear(g, n[v + 6], n[v + 7], n[v + 8] + n[h + 6] + s.Twitch, n[v + 9], n[v + 10] * n[h + 7], n[v + 11], coat.EarR);
+        Ear(g, n[v], n[v + 1], n[v + 2] + n[h + 5], n[v + 3], n[v + 4] * n[h + 7], n[v + 5], coat.EarL);
+        Blob(g, Skull(n[v + 22]), coat.HeadBrush(back, (n[v + 12] + n[v + 17]) / 2));
         Eye(g, s, n, v + 12, n[h + 8], n[h + 9], -1); Eye(g, s, n, v + 17, n[h + 8], n[h + 9], 1);
         g.Restore(st);
     }
 
     public static void Draw(Graphics g, Look s) { lock (P) Both(g, s); }      // the desktop cat and the preview draw from different threads
     static void Both(Graphics g, Look s) {
-        if (s.Edge) { outline = true; Pass(g, s); outline = false; }
+        coat = s.Coat; EdgePen.Color = coat.Edge; if (s.Edge) { outline = true; Pass(g, s); outline = false; }
         Pass(g, s);
     }
 
@@ -220,17 +226,17 @@ static class Rig {
         if (s.Wave >= 0) { double w = Math.Sin(s.Wave * 13); n[FF + 6] += w * 11; n[FF + 7] -= Math.Abs(w) * 7; n[FF + 3] += w * 3; }
         for (int i = 8; i <= 16; i += 2) n[i] += s.Wiggle;
 
-        Action<char, double> leg = (c, gap) => { int o = c == 'a' ? HF : c == 'b' ? FF : c == 'c' ? HN : FN; var v = new double[9]; Array.Copy(n, o, v, 0, 9); Tube(g, v, gap, 0.55); };
+        Action<char, double> leg = (c, gap) => { int o = c == 'a' ? HF : c == 'b' ? FF : c == 'c' ? HN : FN; var v = new double[9]; Array.Copy(n, o, v, 0, 9); Tube(g, v, gap, 0.55, c == 'a' || c == 'c' ? coat.Hind : coat.Front, coat.Paw, coat.Sock, Color.Empty); };
         Action<double> tail = gap => {
             double bx = n[TAIL], by = n[TAIL + 1]; var v = new double[24];
             for (int i = 0; i < 8; i++) {                               // the swing grows towards the tip
                 double x = n[TAIL + i * 3] - bx, y = n[TAIL + i * 3 + 1] - by, a = s.Wag * (0.3 + i / 7.0 * 0.9);
                 v[i * 3] = bx + x * Math.Cos(a) - y * Math.Sin(a); v[i * 3 + 1] = by + bob * 0.5 + x * Math.Sin(a) + y * Math.Cos(a); v[i * 3 + 2] = n[TAIL + i * 3 + 2];
             }
-            Tube(g, v, gap, 0.04);
+            Tube(g, v, gap, 0.04, coat.Tail, coat.Tip, coat.TipAt, coat.Ring);
         };
         Action<Action> group = f => { var q = g.Save(); g.TranslateTransform((float)n[GROUP], (float)n[GROUP + 1]); Turn(g, n[GROUP + 2]); f(); g.Restore(q); };
-        Action face = () => Head(g, s, n, sway * 1.5, bob * 1.25 - s.Breathe * 1.4);
+        Action face = () => Head(g, s, n, sway * 1.5, bob * 1.25 - s.Breathe * 1.4, p.Back);
 
         var st = g.Save(); g.TranslateTransform(0, (float)-s.Lift);
         double flat = Math.Abs(s.Dir) < 0.5 ? (s.Dir < 0 ? -0.5 : 0.5) : s.Dir;
@@ -239,7 +245,7 @@ static class Rig {
         group(() => {
             if (p.TailTop == 0) tail(0);
             foreach (char c in "abcd") if (p.Under.IndexOf(c) >= 0) leg(c, 0);
-            var b = new double[20]; Array.Copy(n, b, 20); Blob(g, b);
+            var b = new double[20]; Array.Copy(n, b, 20); Blob(g, b, coat.BodyBrush(p.Back, (n[VW + 12] + n[VW + 17]) / 2));
             foreach (char c in "abcd") if (p.Under.IndexOf(c) < 0 && p.Top.IndexOf(c) < 0) leg(c, 2.2);
             if (p.TailTop == 1) tail(2.4);
         });
