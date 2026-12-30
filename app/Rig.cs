@@ -19,7 +19,7 @@ class Gait { public double Phase, Step, Up; public bool Frontal; }
 
 class Look {                                                            // everything that is layered over a pose for one frame
     public Pose Pose; public double Dir = 1, Squash, Rot, Lift, LookX, LookY, Blink, Wag, Time, Breathe, Tilt, Twitch, Wiggle, Wave = -1;
-    public string Eyes = "open"; public Gait Gait; public bool Edge; public Coat Coat = Coat.All[0];
+    public string Eyes = "open"; public Gait Gait; public bool Edge; public Coat Coat = Coat.All[0]; public Wear Wear; public double Spin, Nod;
 }
 
 static class Rig {
@@ -100,6 +100,8 @@ static class Rig {
             A(-20, -24, 12, -14, -16, 12, -8, -13, 12), A(20, -26, 12, 30, -18, 12, 38, -14, 12), A(-46, -30, 18, -46, -22, 16, -40, -18, 14), A(14, -26, 12, 26, -16, 12, 40, -13, 12),
             A(-78, -40, 11, -94, -24, 11.5, -82, -9, 12, -56, -6, 12.2, -28, -7, 12.6, 0, -9, 13, 26, -12, 13.4, 48, -18, 13.5), g0, A(40, -62, 0.14, 1.02, 0.95, -0.12, 0.1, 0.9));
         Add("hug", Front, "ac", "bd", 0, sb, sh, A(24, -66, 11, 76, -104, 12, 58, -168, 13.5), sn, A(-24, -66, 11, -76, -104, 12, -58, -168, 13.5), st, g0, A(0, -124, 0, 1.03, 0.94, -0.4, 0.4, 0.8));
+        Add("roll", Front, "ac", "bd", 0, A(0, -112, 40, -100, 62, -66, 52, -26, 28, -8, 0, -4, -28, -8, -52, -26, -62, -66, -40, -100), A(38, -24, 13, 46, -18, 13, 34, -12, 14), A(34, -52, 12, 42, -38, 12, 24, -30, 14), A(-38, -24, 13, -46, -18, 13, -34, -12, 14), A(-34, -52, 12, -42, -38, 12, -24, -30, 14),
+            A(30, -16, 12, 50, -14, 12, 62, -26, 12, 68, -42, 12, 68, -58, 12, 62, -72, 12, 54, -82, 12, 46, -88, 12), g0, A(0, -92, 0, 1, 0.96, -0.3, 0.3, 0.7));
         Add("wave", Front, "ac", "b", 0, sb, sh, A(20, -66, 12, 66, -80, 12, 98, -122, 14), sn, sm, st, g0, A(-6, -134, -0.16, 1, 1, 0.05, 0.12));
     }
 
@@ -199,10 +201,12 @@ static class Rig {
     static void Head(Graphics g, Look s, double[] n, double dx, double dy, bool back) {
         int h = HEAD, v = VW; var st = g.Save();
         g.TranslateTransform((float)(n[h] + dx), (float)(n[h + 1] + dy)); Turn(g, n[h + 2] + s.Tilt); g.ScaleTransform((float)(n[h + 3] * 1.1), (float)(n[h + 4] * 1.1));
+        double turn = back ? 0 : (n[v + 12] + n[v + 17]) / 2; var edge = outline ? EdgePen : null; if (s.Wear != null && n[h + 1] < -76) s.Wear.Under(g, edge, turn);
         Ear(g, n[v + 6], n[v + 7], n[v + 8] + n[h + 6] + s.Twitch, n[v + 9], n[v + 10] * n[h + 7], n[v + 11], coat.EarR);
         Ear(g, n[v], n[v + 1], n[v + 2] + n[h + 5], n[v + 3], n[v + 4] * n[h + 7], n[v + 5], coat.EarL);
         Blob(g, Skull(n[v + 22]), coat.HeadBrush(back, (n[v + 12] + n[v + 17]) / 2));
         Eye(g, s, n, v + 12, n[h + 8], n[h + 9], -1); Eye(g, s, n, v + 17, n[h + 8], n[h + 9], 1);
+        if (s.Wear != null) s.Wear.Over(g, edge, turn, new[] { n[v + 12], n[v + 13], back ? 0 : n[v + 14], n[v + 15] }, new[] { n[v + 17], n[v + 18], back ? 0 : n[v + 19], n[v + 20] });
         g.Restore(st);
     }
 
@@ -236,9 +240,10 @@ static class Rig {
             Tube(g, v, gap, 0.04, coat.Tail, coat.Tip, coat.TipAt, coat.Ring);
         };
         Action<Action> group = f => { var q = g.Save(); g.TranslateTransform((float)n[GROUP], (float)n[GROUP + 1]); Turn(g, n[GROUP + 2]); f(); g.Restore(q); };
-        Action face = () => Head(g, s, n, sway * 1.5, bob * 1.25 - s.Breathe * 1.4, p.Back);
+        Action face = () => Head(g, s, n, sway * 1.5, bob * 1.25 - s.Breathe * 1.4 + s.Nod, p.Back);
 
         var st = g.Save(); g.TranslateTransform(0, (float)-s.Lift);
+        if (s.Spin != 0) { g.TranslateTransform(0, -72); Turn(g, s.Spin); g.TranslateTransform(0, 72); }
         double flat = Math.Abs(s.Dir) < 0.5 ? (s.Dir < 0 ? -0.5 : 0.5) : s.Dir;
         g.ScaleTransform((float)(flat * (1 - s.Squash * 0.75)), (float)(1 + s.Squash)); Turn(g, s.Rot);
         if (p.Back) face();

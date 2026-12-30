@@ -75,7 +75,7 @@ class CatWindow : Form {
 
     readonly Brain brain = new Brain(); readonly object gate = new object(); readonly NotifyIcon tray = new NotifyIcon();
     readonly System.Windows.Forms.Timer slow = new System.Windows.Forms.Timer { Interval = 600 }; readonly Dictionary<string, byte[]> wavs = new Dictionary<string, byte[]>();
-    System.Media.SoundPlayer player; IntPtr hwnd; volatile bool quit, hidden, clicked, wheeled, sound; volatile int volume = 50; Panel panel; EventWaitHandle knock; public static bool Quiet; volatile float size = 0.6f; bool? wasMuted; float dpi = 1;
+    System.Media.SoundPlayer player; IntPtr hwnd; volatile bool quit, hidden, clicked, sound; volatile int wheeled; volatile int volume = 50; Panel panel; EventWaitHandle knock; public static bool Quiet; volatile float size = 0.6f; bool? wasMuted; float dpi = 1;
 
     public static string Trace;                                         // --trace <file>: log state changes with the pointer held still and timers sped up, for testing
     string traced = "";
@@ -87,7 +87,10 @@ class CatWindow : Form {
             var b = new byte[s.Length]; s.Read(b, 0, b.Length);
             wavs[n] = b;
         }
-        brain.Sound = Play; brain.Coat = Coat.Find(Settings.Get("coat", "black")); volume = Settings.Minutes("volume", 50, 0, 100); brain.Follow = Settings.On("follow", true); brain.React = Settings.On("react", true); brain.Edge = Settings.On("edge", false); sound = Settings.On("sound", Settings.Old("sound", "false") == "true");
+        brain.Sound = Play; brain.Coat = Coat.Find(Settings.Get("coat", "black"));
+        brain.Wear = new Wear { Tint = Settings.Minutes("wear_tint", 0, 0, Wear.Tints.Length - 1) }; foreach (var slot in new[] { "head", "face", "neck" }) { string item = Settings.Get("wear_" + slot, "none"); if (Array.IndexOf(Wear.Items(slot), item) >= 0) brain.Wear = brain.Wear.With(slot, item); }
+        double full; if (double.TryParse(Settings.Get("full", "80"), NumberStyles.Float, CultureInfo.InvariantCulture, out full) && full >= 0 && full <= 100) hunger.Full = full; hunger.On = Settings.On("hunger", true); ShowHunger();
+        volume = Settings.Minutes("volume", 50, 0, 100); brain.Follow = Settings.On("follow", true); brain.React = Settings.On("react", true); brain.Edge = Settings.On("edge", false); sound = Settings.On("sound", Settings.Old("sound", "false") == "true");
         timers.BreakEvery = Settings.Minutes("break_every", 0, 0, 600); timers.WaterEvery = Settings.Minutes("water_every", 0, 0, 600); timers.FocusMin = Settings.Minutes("pomodoro_focus", 25, 1, 180); timers.RestMin = Settings.Minutes("pomodoro_break", 5, 1, 180);
         if (Trace != null) { timers.BreakEvery = 4; timers.WaterEvery = 3; timers.FocusMin = 3; timers.RestMin = 1; }
         float z; if (float.TryParse(Settings.Get("size", Settings.Old("size", "") == "Small" ? "0.42" : Settings.Old("size", "") == "Large" ? "0.85" : "0.6"), NumberStyles.Float, CultureInfo.InvariantCulture, out z) && z >= 0.3f && z <= 1.5f) size = z;
@@ -111,13 +114,14 @@ class CatWindow : Form {
     protected override void WndProc(ref Message m) {
         if (m.Msg == 0xFF) {                                            // raw mouse input: only "a button went down" and "the wheel turned" are kept
             int head = 8 + 2 * IntPtr.Size, len = 64; var b = new byte[64];
-            if (Native.GetRawInputData(m.LParam, 0x10000003, b, ref len, head) > 0) { int f = BitConverter.ToUInt16(b, head + 4); if ((f & 0x15) != 0) clicked = true; if ((f & 0x400) != 0) wheeled = true; }
+            if (Native.GetRawInputData(m.LParam, 0x10000003, b, ref len, head) > 0) { int f = BitConverter.ToUInt16(b, head + 4); if ((f & 0x15) != 0) clicked = true; if ((f & 0x400) != 0) wheeled = BitConverter.ToInt16(b, head + 6) > 0 ? -1 : 1; }
         }
         base.WndProc(ref m);
     }
 
     public void Play(string n) {
         if (!sound || hidden || volume == 0) return;
+        if (OwnSounds.Has(n)) { try { BeginInvoke((Action)(() => OwnSounds.Play(n, volume))); } catch (InvalidOperationException) { } return; }
         var b = (byte[])wavs[n].Clone(); double loud = volume * 0.009;
         int at = 12; while (at + 8 < b.Length && BitConverter.ToInt32(b, at) != 0x61746164) at += 8 + BitConverter.ToInt32(b, at + 4);   // find the "data" chunk
         for (int i = at + 8; i + 1 < b.Length; i += 2) { short q = (short)(BitConverter.ToInt16(b, i) * loud); b[i] = (byte)q; b[i + 1] = (byte)(q >> 8); }  // 16-bit samples
@@ -132,6 +136,28 @@ class CatWindow : Form {
     public bool React { get { return brain.React; } set { lock (gate) brain.React = value; Settings.Set("react", Bit(value)); } }
     public bool Edge { get { return brain.Edge; } set { lock (gate) brain.Edge = value; Settings.Set("edge", Bit(value)); } }
     public Coat Coat { get { return brain.Coat; } set { lock (gate) brain.Coat = value; Settings.Set("coat", value.Id); } }
+    public Wear Wear { get { return brain.Wear; } set { lock (gate) brain.Wear = value; Settings.Set("wear_head", value.Head); Settings.Set("wear_face", value.Face); Settings.Set("wear_neck", value.Neck); Settings.Set("wear_tint", value.Tint.ToString()); } }
+    readonly Hunger hunger = new Hunger(); double fullSaved;
+    public Hunger Hunger { get { return hunger; } }
+    public bool HungerOn { get { return hunger.On; } set { hunger.On = value; Settings.Set("hunger", Bit(value)); ShowHunger(); } }
+    void ShowHunger() { lock (gate) { brain.Full = hunger.Full / 100; brain.Meter = hunger.On; brain.Weak = hunger.On && hunger.Full <= 0; } }
+    void SaveHunger() { Settings.Set("full", hunger.Full.ToString("0.0", CultureInfo.InvariantCulture)); }
+    public bool Feed(string food) {                                     // false = she is full
+        bool ate = hunger.Eat(food); ShowHunger(); SaveHunger();
+        lock (gate) { if (ate) { brain.Food = food; brain.Tell("eat", L("Yum!", "Nyam!"), 6); } else brain.Tell("wave", L("I'm full!", "Aku kenyang!"), 3); } return ate;
+    }
+    // your own sounds
+    public void PickSound(string key) {
+        if (Program.Testing) return;
+        using (var d = new OpenFileDialog { Filter = L("Sounds", "Suara") + " (*.wav;*.mp3)|*.wav;*.mp3", Title = L("Choose a sound", "Pilih suara") }) {
+            if (d.ShowDialog(panel) != DialogResult.OK) return; bool ok = false;
+            try { ok = OwnSounds.Use(key, d.FileName); } catch (IOException e) { Log(e); } catch (UnauthorizedAccessException e) { Log(e); }
+            SoundNote = ok ? null : L("That file couldn't be played. Try another WAV or MP3.", "File itu tidak bisa diputar. Coba WAV atau MP3 lain."); if (ok) Hear(key);
+        }
+    }
+    public string SoundNote;
+    public void ResetSound(string key) { SoundNote = null; if (Program.Testing) return; try { OwnSounds.Reset(key); } catch (IOException e) { Log(e); } catch (UnauthorizedAccessException e) { Log(e); } }
+    public void Hear(string key) { if (!sound) SoundOn = true; Play(key); }
     public bool Nap { get { return brain.Nap; } set { if (value && timers.Phase != null) StopPomodoro(); lock (gate) brain.Nap = value; } }
     public bool SoundOn { get { return sound; } set { sound = value; Settings.Set("sound", Bit(value)); if (value && volume == 0) SetVolume(50, true); } }
     public int Volume { get { return volume; } }
@@ -177,6 +203,8 @@ class CatWindow : Form {
             else if (due == "rest") { brain.Focus = false; brain.Tell("break", L("Break time! " + timers.RestMin + " min", "Istirahat dulu! " + timers.RestMin + " menit"), 8); }
             else { brain.Focus = true; brain.Tell("wave", L("Back to work!", "Ayo lanjut kerja!"), 3); }
         }
+        if (hunger.Tick(dt, idle, hidden || brain.Nap || timers.Phase != null)) lock (gate) brain.Tell("hungry", L("I'm hungry!", "Aku lapar!"), 6);
+        ShowHunger(); if (now - fullSaved > 60) { fullSaved = now; SaveHunger(); }
         tray.Text = timers.Phase == null ? "Deskmate" : timers.Phase == "focus" ? L("Focus " + timers.Left + " left", "Fokus tinggal " + timers.Left) : L("Break " + timers.Left + " left", "Istirahat tinggal " + timers.Left);
     }
     readonly Reminders timers = new Reminders(); readonly Stopwatch clock = Stopwatch.StartNew(); double ticked;
@@ -199,7 +227,7 @@ class CatWindow : Form {
             try {
                 if (hidden) {
                     if (!blank && g != null) { g.Clear(Color.Transparent); g.Flush(); Push(dc, px); blank = true; }
-                    clicked = wheeled = false; Thread.Sleep(300); last = clock.Elapsed.TotalSeconds; continue;
+                    clicked = false; wheeled = 0; Thread.Sleep(300); last = clock.Elapsed.TotalSeconds; continue;
                 }
                 blank = false;
                 if (made != size) {
@@ -212,7 +240,7 @@ class CatWindow : Form {
                 if (Trace != null) { var a = Screen.PrimaryScreen.WorkingArea; m.X = a.Left + a.Width / 2; m.Y = a.Top + a.Height / 2; }
                 double now = clock.Elapsed.TotalSeconds, dt = Math.Min(0.05, now - last); last = now; bool rest, asleep;
                 lock (gate) {
-                    bool c = clicked, w = wheeled; clicked = wheeled = false;
+                    bool c = clicked; int w = wheeled; clicked = false; wheeled = 0;
                     brain.Step(dt, m.X, m.Y, c, w, Screen.FromPoint(new Point(m.X, m.Y)).WorkingArea); brain.Paint(g); rest = brain.Resting; asleep = brain.State == "sleep";
                     if (Trace != null && traced != brain.State) { traced = brain.State; File.AppendAllText(Trace, now.ToString("0.0", CultureInfo.InvariantCulture) + " " + traced + "\r\n"); }
                 }
@@ -249,10 +277,15 @@ class CatWindow : Form {
     }
     public static Version Current { get { var v = Assembly.GetExecutingAssembly().GetName().Version; return new Version(v.Major, v.Minor, v.Build); } }
 
+    public static readonly string[] Foods = { "fish", "kibble", "milk" };
+    public static string FoodName(string f) { return f == "fish" ? L("Fish", "Ikan") : f == "kibble" ? L("Kibble", "Makanan kering") : L("Milk", "Susu"); }
     void BuildMenu() {
         var m = tray.ContextMenuStrip.Items; m.Clear();
         var open = new ToolStripMenuItem(L("Open Deskmate", "Buka Deskmate")); open.Font = new Font(open.Font, FontStyle.Bold); open.Click += delegate { OpenPanel(); }; m.Add(open);
-        Check(m, L("Nap", "Tidurkan"), Nap, b => Nap = b); m.Add(new ToolStripSeparator());
+        Check(m, L("Nap", "Tidurkan"), Nap, b => Nap = b); 
+        var feed = new ToolStripMenuItem(L("Feed", "Beri makan") + (hunger.On ? " (" + (int)Math.Ceiling(hunger.Full) + "%)" : "")); m.Add(feed);
+        foreach (var f in Foods) { string food = f; var it = new ToolStripMenuItem(FoodName(f)); it.Click += delegate { Feed(food); }; feed.DropDownItems.Add(it); }
+        m.Add(new ToolStripSeparator());
         Check(m, L("Follow my cursor", "Ikuti kursor saya"), brain.Follow, b => Follow = b);
         Check(m, L("React to clicks and scrolling", "Bereaksi ke klik dan scroll"), brain.React, b => React = b);
         Check(m, L("Sounds", "Suara"), sound, b => { SoundOn = b; if (b) Play("meow3"); });
@@ -287,7 +320,7 @@ class CatWindow : Form {
     }
     static void Check(ToolStripItemCollection m, string text, bool on, Action<bool> set) { var it = new ToolStripMenuItem(text) { Checked = on, CheckOnClick = true }; it.CheckedChanged += delegate { set(it.Checked); }; m.Add(it); }
 
-    protected override void OnFormClosed(FormClosedEventArgs e) { quit = true; slow.Stop(); if (panel != null) panel.Close(); tray.Visible = false; tray.Dispose(); base.OnFormClosed(e); }
+    protected override void OnFormClosed(FormClosedEventArgs e) { quit = true; slow.Stop(); SaveHunger(); OwnSounds.Stop("deskmate"); if (panel != null) panel.Close(); tray.Visible = false; tray.Dispose(); base.OnFormClosed(e); }
 }
 
 static class Program {
@@ -310,7 +343,7 @@ static class Program {
             sg.Clear(Color.White); sg.InterpolationMode = System.Drawing.Drawing2D.InterpolationMode.HighQualityBicubic;
             Action<int, Action<int>, bool> strip = (every, act, save) => {
                 for (int i = 0; i < 10; i++) {
-                    for (int j = 0; j < every; j++) { bool c = false, w = false; if (act != null) act(i * every + j); if (press == 1) c = true; if (press == 2) w = true; press = 0; b.Step(1 / 60.0, mx, my, c, w, area); seen.Add(b.State); }
+                    for (int j = 0; j < every; j++) { bool c = false; int w = 0; if (act != null) act(i * every + j); if (press == 1) c = true; if (press == 2) w = 1; press = 0; b.Step(1 / 60.0, mx, my, c, w, area); seen.Add(b.State); }
                     var s = Stopwatch.StartNew(); b.Paint(fg); fg.Flush(); ms += s.Elapsed.TotalMilliseconds; frames++;
                     if (save) sg.DrawImage(f, i * 150 - 35, row * 170 - 50, 220, 220);
                 }
@@ -327,10 +360,11 @@ static class Program {
             b.Edge = true; strip(8, null, true); sheet.Save(Path.Combine(dir, "selftest.png"), ImageFormat.Png);
             for (int i = 0; i < 60; i++) strip(6, q => { if (q == 0) { mx = 200 + (i * 397) % 900; my = 100 + (i * 211) % 500; } }, false);
         }
-        using (var sheet = new Bitmap(5 * 345, 4 * 345)) using (var sg = Graphics.FromImage(sheet)) using (var f = new Bitmap(px, px, PixelFormat.Format32bppPArgb)) using (var fg = Graphics.FromImage(f)) {
-            sg.Clear(Color.FromArgb(120, 150, 170)); var c = new Brain { X = 600, Y = 100, U = 0.75 }; mx = 600; my = 60; int r = 0; Action<double> run = s => { for (int i = 0; i < s * 60; i++) { c.Step(1 / 60.0, mx, my, false, false, area); seen.Add(c.State); } };
+        using (var sheet = new Bitmap(5 * 345, 9 * 345)) using (var sg = Graphics.FromImage(sheet)) using (var f = new Bitmap(px, px, PixelFormat.Format32bppPArgb)) using (var fg = Graphics.FromImage(f)) {
+            sg.Clear(Color.FromArgb(120, 150, 170)); var c = new Brain { X = 600, Y = 100, U = 0.75 }; mx = 600; my = 60; int r = 0; Action<double> run = s => { for (int i = 0; i < s * 60; i++) { c.Step(1 / 60.0, mx, my, false, 0, area); seen.Add(c.State); } };
             Action<double> show = gap => { for (int i = 0; i < 5; i++) { run(gap); c.Paint(fg); fg.Flush(); sg.DrawImage(f, i * 345, r * 345, 345, 345); } r++; };
             run(1); c.Tell("break", "Istirahat dulu! 5 menit", 8); show(0.8); run(9); c.Tell("drink", "Jangan lupa minum!", 7); show(0.9); run(9);
+            c.Meter = true; c.Full = 0.7; c.Tell("eat", "Nyam!", 6); show(0.9); run(8); c.Full = 0.1; c.Tell("hungry", "Aku lapar!", 6); show(0.5); run(8); c.Food = "kibble"; c.Act("eat", null); show(0.6); c.Act("tail", null); show(0.12); c.Act("roll", null); show(0.11); run(3);
             c.Focus = true; c.Tell("wave", "Waktunya fokus! 25 menit", 4); show(0.9); run(8); mx = 100; my = 100; show(0.31); if (c.State != "work") seen.Add("LEFT WORK"); c.Focus = false; run(3); if (c.State == "work") seen.Add("STUCK AT WORK");
             sheet.Save(Path.Combine(dir, "selftest-reminders.png"), ImageFormat.Png);
         }
@@ -340,19 +374,29 @@ static class Program {
                 using (var bg = new SolidBrush(coat.Stage)) sg.FillRectangle(bg, 0, r * 170, 1700, 170); int i = 0; double spent = 0;
                 foreach (var act in new[] { "sit", "side", "run", "back", "wave", "startled", "sleep", "hug", "drink", "work" }) {
                     bool go = act == "side" || act == "run" || act == "back"; var c = new Brain { X = 600, Y = act == "back" ? 600 : 400, U = 0.75, Coat = coat, Follow = go, Edge = act == "wave" }; if (!go) c.Act(act, null);
-                    for (int j = 0; j < (act == "startled" ? 14 : act == "side" ? 9 : act == "run" ? 40 : 30); j++) c.Step(1 / 60.0, act == "side" ? 820 : go && act == "run" ? 1200 : 600, act == "back" ? 60 : 260, false, false, area);
+                    for (int j = 0; j < (act == "startled" ? 14 : act == "side" ? 9 : act == "run" ? 40 : 30); j++) c.Step(1 / 60.0, act == "side" ? 820 : go && act == "run" ? 1200 : 600, act == "back" ? 60 : 260, false, 0, area);
                     var w = Stopwatch.StartNew(); c.Paint(fg); fg.Flush(); spent += w.Elapsed.TotalMilliseconds; sg.DrawImage(f, i++ * 170 - 45, r * 170 - 75, 260, 260);
                 }
                 coats += coat.Id + " " + (spent / 10).ToString("0.0", CultureInfo.InvariantCulture) + " ms, "; r++;
             }
             sheet.Save(Path.Combine(dir, "selftest-coats.png"), ImageFormat.Png);
         }
+        using (var sheet = new Bitmap(8 * 200, 4 * 200)) using (var sg = Graphics.FromImage(sheet)) using (var f = new Bitmap(px, px, PixelFormat.Format32bppPArgb)) using (var fg = Graphics.FromImage(f)) {
+            sg.Clear(Color.FromArgb(205, 220, 225)); int i = 0; var looks = new List<Wear>(); foreach (var h in Wear.Heads) looks.Add(new Wear { Head = h, Tint = looks.Count, Neck = Wear.Necks[looks.Count % 4], Face = Wear.Faces[looks.Count % 4] }); looks.Add(new Wear { Face = "hearts", Neck = "scarf", Tint = 6 }); looks.Add(new Wear { Head = "crown", Face = "shades", Neck = "bowtie", Tint = 5 });
+            foreach (var act in new[] { "sit", "side", "back", "sleep" }) foreach (var w in looks) {      // accessories from the front, the side, behind and asleep
+                bool go = act == "side" || act == "back"; var c = new Brain { X = 600, Y = act == "back" ? 600 : 400, U = 0.75, Coat = Coat.All[i % Coat.All.Length], Wear = w, Follow = go, Edge = i % 5 == 1 }; if (!go) c.Act(act, null);
+                for (int j = 0; j < (act == "side" ? 9 : 30); j++) c.Step(1 / 60.0, act == "side" ? 820 : 600, act == "back" ? 60 : 260, false, 0, area); c.Paint(fg); fg.Flush(); sg.DrawImage(f, i % 8 * 200 - 45, i / 8 * 200 - 65, 290, 290); i++;
+            }
+            sheet.Save(Path.Combine(dir, "selftest-wear.png"), ImageFormat.Png);
+        }
+        bool fed; { var h = new Hunger { Full = 31 }; int asks = 0; for (int i = 0; i < 1800; i++) if (h.Tick(1, 0, false)) asks++; bool drops = h.Hungry && asks == 2; double was = h.Full; h.Tick(5, 100, false); fed = drops && h.Full == was && h.Eat("fish") && !h.Hungry && h.Eat("fish") && !h.Eat("milk"); h.Full = 0; h.On = false; fed &= !h.Tick(1, 0, false) && !h.Hungry; }
+        { var z = new Brain { X = 600, Y = 400, U = 0.75 }; for (int i = 0; i < 90; i++) z.Step(1 / 60.0, 600, 300, false, 0, area); double from = z.X; z.Step(1 / 60.0, 600, 300, false, 1, area); double far = 0; for (int i = 0; i < 30; i++) { z.Step(1 / 60.0, 600, 300, false, 0, area); far = Math.Max(far, z.X - from); } fed &= far > 100; }
         string timing = ""; { var q = new Reminders { BreakEvery = 10, WaterEvery = 15 }; Action<int, double> pass = (min, idle) => { for (int i = 1; i <= min * 60; i++) foreach (var e in q.Tick(1, idle)) timing += e + "@" + i / 60 + " "; timing += "| "; };
             pass(30, 0); pass(9, 0); pass(6, 400); pass(9, 0); q.Start(); pass(31, 0); }
         bool timed = timing == "break@10 water@15 break@20 break@30 water@30 | | | | water@6 water@21 rest@25 focus@30 | ";
-        var need = new[] { "work", "break", "drink",  "chase", "sit", "startled", "pet", "tail", "dizzy", "hug", "sleep", "wave", "crouch", "leap", "land" }; var miss = new List<string>(); foreach (var n in need) if (!seen.Contains(n)) miss.Add(n);
-        bool sane = !double.IsNaN(b.X) && !double.IsNaN(b.Y) && b.X > 0 && b.X < 1280 && b.Y > 0 && b.Y <= 680 && timed && !seen.Contains("LEFT WORK") && !seen.Contains("STUCK AT WORK");
-        File.WriteAllText(Path.Combine(dir, "selftest.txt"), "missing: " + string.Join(", ", miss) + "\r\ntimers " + (timed ? "ok" : "WRONG") + ": " + timing + "\r\nchecks ok: " + sane + "\r\nms per drawn frame: " + (ms / frames).ToString("0.00", CultureInfo.InvariantCulture) + "\r\ncoats: " + coats + "\r\nWindows mute reads as: " + (CatWindow.ReadMute().HasValue ? CatWindow.ReadMute().ToString() : "unavailable") + "\r\nseen: " + string.Join(", ", seen));
+        var need = new[] { "work", "break", "drink", "roll", "eat", "hungry", "chase", "sit", "startled", "pet", "tail", "dizzy", "hug", "sleep", "wave", "crouch", "leap", "land" }; var miss = new List<string>(); foreach (var n in need) if (!seen.Contains(n)) miss.Add(n);
+        bool sane = !double.IsNaN(b.X) && !double.IsNaN(b.Y) && b.X > 0 && b.X < 1280 && b.Y > 0 && b.Y <= 680 && timed && fed && !seen.Contains("LEFT WORK") && !seen.Contains("STUCK AT WORK");
+        File.WriteAllText(Path.Combine(dir, "selftest.txt"), "missing: " + string.Join(", ", miss) + "\r\ntimers " + (timed ? "ok" : "WRONG") + ": " + timing + "\r\nhunger and rolling ok: " + fed + "\r\nchecks ok: " + sane + "\r\nms per drawn frame: " + (ms / frames).ToString("0.00", CultureInfo.InvariantCulture) + "\r\ncoats: " + coats + "\r\nWindows mute reads as: " + (CatWindow.ReadMute().HasValue ? CatWindow.ReadMute().ToString() : "unavailable") + "\r\nseen: " + string.Join(", ", seen));
         return miss.Count == 0 && sane ? 0 : 1;
     }
     static int press;
@@ -363,7 +407,7 @@ static class Program {
         using (var cat = new CatWindow()) foreach (var lang in new[] { "en", "id" }) using (var p = new Panel(cat, 1)) {
             cat.SetLang(lang); p.ClientSize = new Size(1040, 640);
             Action<string> draw = name => { using (var b = new Bitmap(p.ClientSize.Width, p.ClientSize.Height)) using (var g = Graphics.FromImage(b)) { p.Render(g, true); if (name != null) b.Save(Path.Combine(dir, "window-" + lang + "-" + name + ".png"), ImageFormat.Png); } };
-            foreach (var tab in new[] { "react", "focus", "options" }) {
+            foreach (var tab in new[] { "react", "style", "sounds", "focus", "options" }) {
                 p.Tab = tab; for (int i = 0; i < 70; i++) p.Live(1 / 60.0); draw(tab);
                 foreach (var id in p.Ids) {
                     if (id == "quit" || id.StartsWith("tab:") || id.StartsWith("lang:")) continue;
@@ -372,8 +416,8 @@ static class Program {
                 cat.CatSize = 0.6f; cat.SetVolume(50, true); if (cat.Nap) cat.Nap = false; if (cat.Timers.Phase != null) cat.StopPomodoro();
             }
         }
-        var n = new Brain { X = 300, Y = 400, U = 0.75 }; var area = new Rectangle(0, 0, 1280, 680); for (int i = 0; i < 60; i++) n.Step(1 / 60.0, 300, 300, false, false, area);
-        n.Nap = true; bool slept = true; for (int i = 0; i < 600; i++) { n.Step(1 / 60.0, 200 + i, 300, i % 50 == 0, false, area); if (i > 300 && n.State != "sleep") slept = false; } n.Nap = false; for (int i = 0; i < 60; i++) n.Step(1 / 60.0, 900, 300, false, false, area);
+        var n = new Brain { X = 300, Y = 400, U = 0.75 }; var area = new Rectangle(0, 0, 1280, 680); for (int i = 0; i < 60; i++) n.Step(1 / 60.0, 300, 300, false, 0, area);
+        n.Nap = true; bool slept = true; for (int i = 0; i < 600; i++) { n.Step(1 / 60.0, 200 + i, 300, i % 50 == 0, 0, area); if (i > 300 && n.State != "sleep") slept = false; } n.Nap = false; for (int i = 0; i < 60; i++) n.Step(1 / 60.0, 900, 300, false, 0, area);
         if (!slept || n.State != "chase") { bad = 1; log += "nap: " + slept + " " + n.State + "\r\n"; }
         File.AppendAllText(Path.Combine(dir, "selftest.txt"), "\r\nwindow: " + pressed.Count + " controls pressed, " + (bad == 0 ? "ok" : "FAILED\r\n" + log)); return bad;
     }

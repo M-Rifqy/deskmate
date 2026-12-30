@@ -7,7 +7,7 @@ $v = [regex]::Match((Get-Content app\Program.cs -Raw), 'AssemblyVersion\("(\d+\.
 if ($Version) { return $v }
 New-Item -ItemType Directory -Force dist, build | Out-Null
 $res = Get-ChildItem sounds\*.wav | ForEach-Object { "/resource:$($_.FullName),$($_.Name)" }
-& "$env:WINDIR\Microsoft.NET\Framework64\v4.0.30319\csc.exe" /nologo /optimize+ /target:winexe /platform:x64 /out:dist\Deskmate.exe /win32icon:app\icon.ico /r:System.dll /r:System.Core.dll /r:System.Drawing.dll /r:System.Windows.Forms.dll $res app\Program.cs app\Brain.cs app\Rig.cs app\Updates.cs app\Reminders.cs app\Panel.cs app\Coats.cs
+& "$env:WINDIR\Microsoft.NET\Framework64\v4.0.30319\csc.exe" /nologo /optimize+ /target:winexe /platform:x64 /out:dist\Deskmate.exe /win32icon:app\icon.ico /r:System.dll /r:System.Core.dll /r:System.Drawing.dll /r:System.Windows.Forms.dll $res app\Program.cs app\Brain.cs app\Rig.cs app\Updates.cs app\Reminders.cs app\Panel.cs app\Coats.cs app\Wear.cs app\Sounds.cs
 if ($LASTEXITCODE) { throw 'compile failed' }
 if ($Test) {
     $p = Start-Process dist\Deskmate.exe -ArgumentList '--selftest', 'build' -PassThru -Wait

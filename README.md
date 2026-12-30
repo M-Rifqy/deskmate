@@ -5,7 +5,10 @@
 <p align="center"><img src="docs/poses.png" width="760" alt="Deskmate poses"></p>
 <p align="center"><img src="docs/coats.png" width="760" alt="The six coats: black, orange tabby, calico, tuxedo, ragdoll and gray"></p>
 
-Pick her coat in the Deskmate window: black, orange tabby, calico, tuxedo, ragdoll or gray.
+Pick her coat in the Deskmate window: black, orange tabby, calico, tuxedo, ragdoll or gray. Then dress her up with a hat, glasses and something around her neck.
+
+- **Feed her**: she gets hungry over about four hours of use and asks for food. Give her fish, kibble or milk from the window or the tray menu. You can switch hunger off.
+- **Your own sounds**: pick a WAV or MP3 for greeting, surprise, petting and eating.
 
 ## What she does
 
@@ -14,7 +17,7 @@ Pick her coat in the Deskmate window: black, orange tabby, calico, tuxedo, ragdo
 | Move the mouse | Walks or runs after it, in any direction, and watches it with her eyes |
 | Stop just out of reach | Sometimes crouches and pounces |
 | Click near her | Jumps in surprise |
-| Scroll near her | Chases her tail |
+| Scroll near her | rolls over |
 | Move the pointer gently over her head | Enjoys being petted ♥ |
 | Shake the mouse | Gets dizzy |
 | Mute Windows | Hugs her head |
@@ -37,7 +40,7 @@ All of them are in the Deskmate window and the tray menu, and off until you turn
 
 Windows may show **"Windows protected your PC"** because the app isn't code-signed yet. Click **More info → Run anyway**.
 
-**Coming from Deskmate 2?** Version 3 replaces the pixel cat in place and keeps your reminder, Pomodoro, sound, size and language settings. It doesn't have feeding, toys, window climbing, picking her up or multiple cats.
+**Coming from Deskmate 2?** Version 3 replaces the pixel cat in place and keeps your reminder, Pomodoro, sound, size and language settings. It doesn't have toys, window climbing, picking her up or multiple cats.
 The pixel version is still in [`classic/`](classic/), and its last installer is [v2.2.1](https://github.com/M-Rifqy/deskmate/releases/tag/v2.2.1).
 
 ## Privacy
@@ -48,7 +51,7 @@ It goes online only when you click **Check for updates**. Settings are kept in `
 ## For developers
 
 ```
-app/         the Windows app (C#, no dependencies): Rig.cs draws, Coats.cs has the colours, Brain.cs decides, Program.cs is the desktop cat and tray menu, Panel.cs is the Deskmate window, Reminders.cs is the timers, Updates.cs installs updates
+app/         the Windows app (C#, no dependencies): Rig.cs draws, Coats.cs has the colours, Wear.cs the accessories, Sounds.cs your own sounds, Brain.cs decides, Program.cs is the desktop cat and tray menu, Panel.cs is the Deskmate window, Reminders.cs is the timers, Updates.cs installs updates
 sounds/      cat sounds, built into the exe
 prototype/   the browser version the app was ported from, and the pose sheets
 classic/     Deskmate 1 and 2, the pixel cat (Python)

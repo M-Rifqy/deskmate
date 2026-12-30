@@ -23,3 +23,17 @@ class Reminders {
     public void Stop() { Phase = null; Remaining = 0; }
     public string Left { get { int s = Math.Max(0, (int)Math.Ceiling(Remaining)); return s / 60 + ":" + (s % 60).ToString("00"); } }
 }
+
+// How full the cat is. It only goes down while the computer is in use; nothing bad happens at zero, she just gets slow and asks for food.
+class Hunger {
+    public const double Drain = 100 / (4 * 3600.0), Low = 30; const double AskAgain = 20 * 60;
+    public bool On = true; public double Full = 80; double asked = AskAgain;
+    public bool Hungry { get { return On && Full < Low; } }
+    // true when she should ask for food now
+    public bool Tick(double dt, double idle, bool quiet) {
+        if (!On || idle >= 60) return false; dt = Math.Min(dt, 5); Full = Math.Max(0, Full - dt * Drain); asked += dt;
+        if (!Hungry || quiet || asked < AskAgain) return false; asked = 0; return true;
+    }
+    public static double Worth(string food) { return food == "fish" ? 40 : food == "kibble" ? 25 : 15; }
+    public bool Eat(string food) { if (On && Full > 96) return false; Full = Math.Min(100, Full + Worth(food)); asked = AskAgain; return true; }
+}
