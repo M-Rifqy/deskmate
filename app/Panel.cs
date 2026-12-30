@@ -170,7 +170,7 @@ class Panel : Form {
     }
     Bitmap Thumb(string a) {
         Bitmap b; if (thumbs.TryGetValue(a, out b)) return b;
-        double u = (a == "startled" ? 0.29 : 0.37) * k; int px = (int)(Brain.Box * u); b = new Bitmap(px, px, PixelFormat.Format32bppPArgb); var c = new Brain { X = 500, Y = 500, U = u, Follow = false }; var room = new Rectangle(0, 0, 1000, 1000);
+        double u = (a == "startled" ? 0.24 : 0.37) * k; int px = (int)(Brain.Box * u); b = new Bitmap(px, px, PixelFormat.Format32bppPArgb); var c = new Brain { X = 500, Y = 500, U = u, Follow = false }; var room = new Rectangle(0, 0, 1000, 1000);
         for (int i = 0; i < 30; i++) c.Step(1 / 60.0, 500, 500, false, false, room);
         c.Act(a, null); int n = a == "startled" ? 5 : a == "crouch" ? 30 : a == "tail" ? 28 : a == "drink" ? 40 : a == "wave" ? 40 : 55; for (int i = 0; i < n; i++) c.Step(1 / 60.0, 500, 500, false, false, room);
         using (var q = Graphics.FromImage(b)) c.Paint(q); return thumbs[a] = b;
