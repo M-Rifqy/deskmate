@@ -44,7 +44,22 @@ static class Rig {
         var head = A(0, 0, 0, 1, 1, 0, 0, 1, 1, 1); Array.Copy(h, head, h.Length);
         var n = new List<double>(); foreach (var part in new[] { body, hf, ff, hn, fn, tail, g, head, view }) n.AddRange(part);
         if (n.Count != VW + 23) throw new Exception("bad pose " + name);
-        P[name] = new Pose { N = n.ToArray(), Under = under, Top = top, TailTop = tailTop, Back = view == BackV };
+        P[name] = new Pose { N = Plump(n.ToArray(), view == Front || view == BackV, name == "sleep"), Under = under, Top = top, TailTop = tailTop, Back = view == BackV };
+    }
+    // the poses were drawn slim; this makes every one of them round: wide belly, short thick legs, big round head, small ears, stubby tail
+    static double[] Plump(double[] n, bool facing, bool curled) {
+        double cx = 0, cy = 0; for (int i = 0; i < 20; i += 2) { cx += n[i] / 10; cy += n[i + 1] / 10; }
+        double rx = curled ? 82 : facing ? 74 : 64, ry = curled ? 48 : facing ? 48 : 43, k = curled ? 0.6 : facing ? 0.88 : 0.62, my = facing ? -47 : curled ? -47 : cy;   // pull the outline towards an egg
+        for (int i = 0; i < 20; i += 2) {
+            double dx = n[i] - cx, dy = n[i + 1] - cy, a = Math.Atan2(dy / ry, dx / rx);
+            n[i] += (cx + Math.Cos(a) * rx * (1 + 0.12 * Math.Sin(a)) - n[i]) * k; n[i + 1] = Math.Min(-1, n[i + 1] + (my + Math.Sin(a) * ry - n[i + 1]) * k);
+        }
+        foreach (int o in new[] { HF, FF, HN, FN }) for (int i = o; i < o + 9; i += 3) { if (facing && n[i + 1] > -62) n[i] *= 1.25; n[i + 2] *= 1.16; if (i == o + 6 && n[i + 1] > -16 && n[i + 1] < 0) n[i + 1] = -n[i + 2]; }
+        double bx = n[TAIL], by = n[TAIL + 1]; for (int i = TAIL; i < GROUP; i += 3) { if (!curled) { n[i] = bx * (facing ? 1.5 : 1.12) + (n[i] - bx) * 0.78; n[i + 1] = by + (n[i + 1] - by) * 0.78; } n[i + 2] *= curled ? 1.12 : 1.28; }
+        n[HEAD + 1] += curled ? 0 : 10; n[HEAD + 3] *= 1.1; n[HEAD + 4] *= 1.05;
+        foreach (int e in new[] { VW, VW + 6 }) { n[e + 1] -= 3; n[e + 4] *= 0.8; n[e + 3] *= 1.05; }
+        foreach (int e in new[] { VW + 12, VW + 17 }) { n[e + 2] *= 1.06; n[e + 3] *= 1.04; }
+        return n;
     }
     static Rig() {
         var g0 = A(0, 0, 0);
@@ -142,7 +157,7 @@ static class Rig {
     }
     static void Ear(Graphics g, double x, double y, double rot, double w, double h, double inner) {
         var st = g.Save(); g.TranslateTransform((float)x, (float)y); Turn(g, rot); w *= 1.12; h *= 0.84;
-        using (var p = EarPath(w, h, 8)) Ink(g, p);
+        using (var p = EarPath(w, h, 11)) Ink(g, p);
         double m = Math.Abs(inner);
         if (m > 0.1 && !outline) { g.TranslateTransform((float)(inner * w * 0.14), (float)(-h * 0.1)); using (var p = EarPath(w * 0.42 * m, h * 0.58 * m, 3 * m)) g.FillPath(Brushes.White, p); }
         g.Restore(st);
@@ -171,7 +186,7 @@ static class Rig {
         var v = new double[40];
         for (int i = 0; i < 20; i++) {
             double a = i / 20.0 * Math.PI * 2, cs = Math.Cos(a), sn = Math.Sin(a), d = (a - 0.3 + Math.PI) % (Math.PI * 2) - Math.PI;
-            v[i * 2] = Math.Sign(cs) * Math.Pow(Math.Abs(cs), 0.9) * (65 + sn * 3) + bump * Math.Exp(-d * d / 0.12); v[i * 2 + 1] = Math.Sign(sn) * Math.Pow(Math.Abs(sn), 0.94) * 51;
+            v[i * 2] = Math.Sign(cs) * Math.Pow(Math.Abs(cs), 0.94) * (69 + sn * 6) + bump * Math.Exp(-d * d / 0.12); v[i * 2 + 1] = Math.Sign(sn) * Math.Pow(Math.Abs(sn), 0.97) * 56;
         }
         return v;
     }
