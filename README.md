@@ -17,7 +17,7 @@ Pick her coat in the Deskmate window: black, orange tabby, calico, tuxedo, ragdo
 | Move the mouse | Walks or runs after it, in any direction, and watches it with her eyes |
 | Stop just out of reach | Sometimes crouches and pounces |
 | Click near her | Jumps in surprise |
-| Scroll near her | rolls over |
+| Scroll near her | Rolls over |
 | Move the pointer gently over her head | Enjoys being petted ♥ |
 | Shake the mouse | Gets dizzy |
 | Mute Windows | Hugs her head |
